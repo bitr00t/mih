@@ -3,12 +3,15 @@ name = "mih-wall"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Phase 0 baseline: naive MPC-in-the-Head proof size model"
 
 [dependencies]
 mih-circuit.workspace = true
-mih-sym.workspace = true
 mih-zkboo.workspace = true
+
+[dev-dependencies]
+mih-sym.workspace = true
 
 [[bench]]
 name = "wall"

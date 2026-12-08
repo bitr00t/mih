@@ -3,6 +3,7 @@ name = "mih-zkboo"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "ZKBoo: the (2,3)-decomposition and the interactive proof built on it"
 
 [dependencies]

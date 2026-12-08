@@ -3,6 +3,7 @@ name = "mih-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Transcript, commitments, PRG and canonical encoding for MPC-in-the-Head"
 
 [dependencies]
