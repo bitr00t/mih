@@ -10,10 +10,13 @@
 //! Phase 1 builds this in modules, each one commit, in dependency order:
 //!
 //! 1. `params` - how many repetitions 128-bit soundness costs, and why.
+//! 2. `share` - the three-way sharing that makes two views uninformative.
 //!
-//! Still to come in this phase: the sharing, the decomposition, the view type,
-//! the proof structure, the prover, the verifier, and the simulator.
+//! Still to come in this phase: the decomposition, the view type, the proof
+//! structure, the prover, the verifier, and the simulator.
 
 pub mod params;
+pub mod share;
 
 pub use params::{repetitions, soundness_bits, Parameters, CHALLENGES, OPENED_VIEWS, PARTIES};
+pub use share::{reconstruct, Sharing};
