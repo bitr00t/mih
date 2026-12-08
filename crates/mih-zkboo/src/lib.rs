@@ -12,17 +12,20 @@
 //! 1. `params` - how many repetitions 128-bit soundness costs, and why.
 //! 2. `share` - the three-way sharing that makes two views uninformative.
 //! 3. `decompose` - the gate rules and the lockstep evaluation.
+//! 4. `view` - what a party saw, what a seed unlocks, and how it is committed.
 //!
-//! Still to come in this phase: the view type and its commitment binding, the
-//! proof structure, the prover, the verifier, and the simulator that turns the
-//! zero-knowledge argument into a runnable test.
+//! Still to come in this phase: the proof structure, the prover, the verifier,
+//! and the simulator that turns the zero-knowledge argument into a runnable
+//! test.
 
 pub mod decompose;
 pub mod params;
 pub mod share;
+pub mod view;
 
 pub use decompose::{
     and_rule, execute, replay, DecomposeError, Execution, Replay, Tapes, AFFINE_PARTY,
 };
 pub use params::{repetitions, soundness_bits, Parameters, CHALLENGES, OPENED_VIEWS, PARTIES};
 pub use share::{reconstruct, Sharing};
+pub use view::{PartyRandomness, View, ViewError, ViewShape};
