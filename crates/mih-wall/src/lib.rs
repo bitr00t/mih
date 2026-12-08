@@ -24,27 +24,13 @@
 
 use mih_circuit::Circuit;
 
+pub use mih_zkboo::params::{repetitions, OPENED_VIEWS, PARTIES};
+
 /// Bytes in a commitment, matching `mih_core::COMMITMENT_LEN`.
 ///
 /// Duplicated rather than imported so that the size model has no dependency on
 /// the cryptographic crates; it is arithmetic, and it should stay that way.
 pub const COMMITMENT_BYTES: usize = 32;
-
-/// Parties in the ZKBoo decomposition.
-pub const PARTIES: usize = 3;
-/// Views opened per repetition.
-pub const OPENED_VIEWS: usize = 2;
-
-/// Repetitions needed for `lambda` bits of soundness.
-///
-/// A single run has soundness error 2/3, so `(2/3)^tau <= 2^-lambda`, giving
-/// `tau >= lambda / log2(3/2)`. At the 128-bit level this is 219, and that
-/// factor of two hundred is the reason naive MPC-in-the-Head proofs are so
-/// large: everything below gets multiplied by it.
-pub fn repetitions(lambda: u32) -> u32 {
-    let per_repetition = (3.0f64 / 2.0).log2();
-    (f64::from(lambda) / per_repetition).ceil() as u32
-}
 
 /// A costed naive proof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,21 +94,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repetition_counts_match_the_soundness_bound() {
+    fn the_repetition_count_comes_from_the_protocol_crate() {
+        // Not redefined here. mih-zkboo owns the soundness expression and tests
+        // its minimality; this crate only multiplies by the result.
         assert_eq!(repetitions(128), 219);
-        assert_eq!(repetitions(256), 438);
-        // The defining property, checked directly rather than by restating the
-        // formula: tau repetitions suffice and tau - 1 do not.
-        for lambda in [40u32, 64, 80, 128, 192, 256] {
-            let tau = repetitions(lambda);
-            let error = |n: u32| (2.0f64 / 3.0).powi(n as i32);
-            let target = 2.0f64.powi(-(lambda as i32));
-            assert!(error(tau) <= target, "tau too small at lambda={lambda}");
-            assert!(
-                error(tau - 1) > target,
-                "tau not minimal at lambda={lambda}"
-            );
-        }
     }
 
     #[test]

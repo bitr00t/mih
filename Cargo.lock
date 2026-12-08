@@ -101,6 +101,7 @@ version = "0.1.0"
 dependencies = [
  "mih-circuit",
  "mih-sym",
+ "mih-zkboo",
 ]
 
 [[package]]
