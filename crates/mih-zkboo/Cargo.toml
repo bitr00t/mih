@@ -1,0 +1,14 @@
+[package]
+name = "mih-zkboo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ZKBoo: the (2,3)-decomposition and the interactive proof built on it"
+
+[dependencies]
+mih-circuit.workspace = true
+mih-core.workspace = true
+
+[dev-dependencies]
+mih-sym.workspace = true
+rand_chacha.workspace = true

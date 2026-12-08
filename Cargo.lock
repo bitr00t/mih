@@ -101,6 +101,17 @@ version = "0.1.0"
 dependencies = [
  "mih-circuit",
  "mih-sym",
+ "mih-zkboo",
+]
+
+[[package]]
+name = "mih-zkboo"
+version = "0.1.0"
+dependencies = [
+ "mih-circuit",
+ "mih-core",
+ "mih-sym",
+ "rand_chacha",
 ]
 
 [[package]]
