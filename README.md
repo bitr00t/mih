@@ -9,7 +9,7 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phases 0 and 1 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+Phases 0, 1 and 2 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
 plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
 actually delivered.
 
@@ -17,8 +17,8 @@ actually delivered.
 | ----- | ------------------------------------------------------------------------------------------------------ | ----------- |
 | 0     | Circuit IR, SHA-256 and LowMC as circuits, transcript, commitments, PRG, encoding, baseline size model | done        |
 | 1     | ZKBoo: the (2,3)-decomposition, interactive                                                            | done        |
-| 2     | ZKB++: Fiat-Shamir, seed trees, size reduction                                                         | not started |
-| 3     | KKW: preprocessing model, cut-and-choose                                                               | not started |
+| 2     | ZKB++: Fiat-Shamir, size reduction                                                                     | done        |
+| 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | not started |
 | 4     | Picnic-style signature scheme                                                                          | not started |
 | 5     | Typed frontend: leakage types and a soundness budget                                                   | not started |
 | 6     | A modern variant (VOLEitH / TCitH / SDitH), writeup                                                    | not started |
@@ -67,8 +67,13 @@ build its signature scheme on LowMC and not on a standard hash.
 
 **ZKBoo already halves it.** A view carries a 32-byte seed instead of its
 randomness tape, so a SHA-256 proof comes to 1.26 MB against the 2.49 MB
-baseline. That is the only saving ZKBoo makes on its own, and Phase 2 is about
-applying the same idea to everything else in a view.
+baseline. That is the only saving ZKBoo makes on its own.
+
+**ZKB++ halves it again.** Everything else in a view is either recomputable or
+derivable from a seed the verifier already has, so a SHA-256 proof comes to
+644 KB. At that point 95% of the proof is one thing — the AND outputs of a
+single opened view — and no further trimming has anywhere to go. Phase 3
+attacks the 219 repetitions instead.
 
 **The factor of 219 is the real enemy.** A single run of the naive protocol
 catches a cheating prover with probability only 1/3, so soundness is bought by
@@ -84,6 +89,7 @@ crates/mih-core      transcript, commitments, PRG, canonical encoding
 crates/mih-sym       SHA-256 and LowMC as circuits, GF(2) matrices
 crates/mih-wall      the baseline proof-size model and its benchmark
 crates/mih-zkboo     ZKBoo: parameters, sharing, decomposition, prover, verifier, simulator
+crates/mih-zkbpp     ZKB++: pseudorandom shares, Fiat-Shamir, the compact proof
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is

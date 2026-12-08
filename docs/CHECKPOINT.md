@@ -232,3 +232,136 @@ it claims. Both mistakes are recorded in the test comments.
 - `ProofShape::encoded_len` is the number to report against. It was wrong by
   64 bytes once, because the length prefix around each embedded view was
   forgotten; it is now checked against the actual encoding by a test.
+
+---
+
+## Phase 2 — ZKB++ and non-interactivity
+
+### Built
+
+Seven modules in `mih-zkbpp`, plus the comparison table in `mih-wall`. The crate
+is new rather than a rewrite of `mih-zkboo`: keeping ZKBoo alive is what makes
+the size table possible, and the two protocols share the decomposition and the
+parameters unchanged.
+
+**`share`** — two of the three input shares become `G(k_i)`. The third is the
+XOR remainder, depends on the witness, and is the only one that can ever need
+sending. It is opened by two challenges out of three, so the expected cost is
+two thirds of one share per repetition instead of three whole ones.
+
+**`view`** — what travels and what is rebuilt. Three of the six published
+optimisations live here: only the sealed commitment is sent, no output shares
+are sent, and the first opened view's AND outputs are replayed rather than
+received.
+
+**`challenge`** — Fiat-Shamir over the statement, the circuit shape, and every
+repetition's three commitments and three output shares. The transmitted form is
+deliberately not hashed: it determines the commitments, and those are bound.
+
+**`proof`** — the compact object, a canonical encoding, and a per-component size
+breakdown that is asserted to equal the encoded length.
+
+**`prove`** — one call. Phase 1 enforced the move order in the type system;
+here it is arithmetic, since the challenge is a function of the commitments.
+Every repetition is run before any challenge exists, because repetition 0's
+challenge depends on repetition 218's commitments.
+
+**`verify`** — four checks collapsed into one.
+
+### Measured
+
+```
+SHA-256, one block (22296 AND gates, 512 input bits)
+construction            modelled      measured         bytes    vs naive
+naive MPCitH             2.49 MB             -       2490468       1.00x
+ZKBoo (Phase 1)          1.32 MB       1.32 MB       1321486       1.88x
+ZKB++ (Phase 2)         644.1 KB      644.0 KB        643975       3.87x
+
+LowMC 128/128/10/20 (600 AND gates, 128 input bits)
+construction            modelled      measured         bytes    vs naive
+naive MPCitH             93.7 KB             -         93732       1.00x
+ZKBoo (Phase 1)         102.1 KB      102.1 KB        102078       0.92x
+ZKB++ (Phase 2)          43.2 KB       43.4 KB         43407       2.16x
+```
+
+ZKB++ against ZKBoo on SHA-256 is a factor of 2.05, against the paper's
+"factor of two". Prove 202 ms, verify 132 ms, single samples.
+
+Where the bytes go, for the SHA-256 proof:
+
+```
+AND outputs    610353   94.8%
+seeds           14016    2.2%
+auxiliary        9216    1.4%
+commitments      7008    1.1%
+framing          3123    0.5%
+challenges        219    0.0%
+statement          40    0.0%
+```
+
+### Reconciled against the paper
+
+The published figures are about 1287 KB for ZKBoo and about 618 KB for ZKB++ on
+a SHA-256 preimage at this level. Our construction matches their size formula
+term by term:
+
+```
+commitments   219 x 32                   =   7008
+seeds         219 x 64                   =  14016
+auxiliary     realised                   =   9216
+AND outputs   219 x ceil(22296/8)        = 610353
+challenges    219 x log2(3) bits         =     43
+                                           -------
+                                            640636
+```
+
+Our 643975 is that plus 3123 bytes of framing, plus 176 bytes for encoding each
+challenge in a byte rather than in log2(3) bits, plus 40 bytes of statement that
+the formula does not carry. Nothing is missing and nothing is counted twice.
+
+Four percent remain against their headline 618 KB. Since the formula reconciles
+exactly, the difference is in what is being counted rather than in the
+construction — most likely a slightly lower AND count for their SHA-256 circuit,
+which would need their circuit to check and is recorded here as unverified
+rather than explained away.
+
+### Two findings from the table
+
+**ZKBoo is larger than the naive baseline for LowMC.** 102 KB against 94 KB.
+Not a bug in either: the naive model is deliberately generous, assuming perfect
+bit packing and charging nothing for framing, while ZKBoo pays real length
+prefixes, three commitments and three output shares per repetition. On a circuit
+with 600 AND gates that overhead outweighs the tape it saves. The comparison is
+only meaningful where the AND term dominates, which for SHA-256 it does and for
+LowMC it does not.
+
+**The Phase 1 figure in this document was stale**, and the measured column is
+what caught it. See the correction above.
+
+### Deliberately not done
+
+- **No seed trees.** Our roadmap put them in this phase and that was wrong: they
+  are not among the six ZKB++ optimisations, and at three parties with two
+  opened a tree over the seeds saves nothing. They belong to Phase 3, where one
+  party out of many stays sealed.
+- **No Unruh transform.** Fiat-Shamir gives a proof in the random oracle model
+  and nothing more. Against a quantum adversary the model to want is the QROM,
+  and the transform with a QROM proof costs roughly 1.6x to 2x after the
+  authors' optimisations. Recorded as a known gap, not a solved problem: these
+  proofs are built from symmetric primitives that would survive a quantum
+  adversary and carry a security argument that would not.
+- **Challenges are a byte each.** Packing them at log2(3) bits would save 176
+  bytes out of 644 KB, or 0.03%. Not worth the code.
+- **Nothing is constant-time.**
+
+### Notes for Phase 3
+
+- 95% of a ZKB++ proof is the AND outputs of one opened view, and the remaining
+  5% is spread across four components. Making a repetition cheaper is finished
+  as a direction; making repetitions fewer is the only one left.
+- `VerifyError::ChallengeMismatch` carries a repetition index that is *not* the
+  location of the fault. The challenges are one hash over every repetition, so
+  damage anywhere moves all of them.
+- The seed expansion is positional and word-aligned: tape, then opening, then
+  share, advancing in 32-bit words. Phase 3 adds more to unlock from one seed
+  and will need to extend that layout rather than reorder it.
