@@ -6,6 +6,7 @@ members = [
     "crates/mih-sym",
     "crates/mih-wall",
     "crates/mih-zkboo",
+    "crates/mih-zkbpp",
 ]
 
 [workspace.package]
@@ -24,3 +25,4 @@ rand_chacha = "0.3.1"
 subtle = "2.5.0"
 hex = "0.4.3"
 mih-zkboo = { path = "crates/mih-zkboo" }
+mih-zkbpp = { path = "crates/mih-zkbpp" }

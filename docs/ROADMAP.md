@@ -134,7 +134,10 @@ the loop.
   in before the challenge is derived.
 - Drop everything the verifier can recompute: derive input shares and tapes from seeds,
   send only the third input share and the unavoidable broadcast bits.
-- Seed trees so that opening `tau` runs reveals a logarithmic number of seed nodes.
+- No seed trees. The original plan put them here; they are not among the six
+  ZKB++ optimisations, and at three parties with two opened, a tree over the
+  seeds saves nothing. Moved to Phase 3, where one party out of many stays
+  sealed and the saving is real.
 - A per-component proof-size accounting function: commitments, seeds, broadcasts,
   auxiliary share, each reported separately.
 
@@ -160,6 +163,9 @@ phase that is checked by cut-and-choose, and run the online phase with many part
   triples and a broadcast-based online phase.
 - Cut-and-choose over `M` preprocessing instances: open `M - tau` of them fully, run the
   online phase for the remaining `tau`, and open `N - 1` parties in each.
+- Seed trees, moved here from Phase 2. With `N - 1` of `N` parties opened, the
+  revealed seeds are almost all of them, and a tree lets that be sent as a
+  logarithmic number of internal nodes instead of `N - 1` leaves.
 - A parameter search tool: given lambda, enumerate (N, M, tau) and report the size-optimal
   choice, together with the soundness expression it is derived from.
 

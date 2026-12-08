@@ -89,7 +89,6 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "mih-circuit",
- "mih-core",
  "rand_chacha",
  "rand_core",
  "sha2",
@@ -100,8 +99,10 @@ name = "mih-wall"
 version = "0.1.0"
 dependencies = [
  "mih-circuit",
+ "mih-core",
  "mih-sym",
  "mih-zkboo",
+ "mih-zkbpp",
 ]
 
 [[package]]
@@ -112,6 +113,16 @@ dependencies = [
  "mih-core",
  "mih-sym",
  "rand_chacha",
+]
+
+[[package]]
+name = "mih-zkbpp"
+version = "0.1.0"
+dependencies = [
+ "mih-circuit",
+ "mih-core",
+ "mih-sym",
+ "mih-zkboo",
 ]
 
 [[package]]

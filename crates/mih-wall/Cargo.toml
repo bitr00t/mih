@@ -11,7 +11,9 @@ mih-circuit.workspace = true
 mih-zkboo.workspace = true
 
 [dev-dependencies]
+mih-core.workspace = true
 mih-sym.workspace = true
+mih-zkbpp.workspace = true
 
 [[bench]]
 name = "wall"
