@@ -27,7 +27,10 @@ impl fmt::Display for CodecError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CodecError::UnexpectedEnd { needed, available } => {
-                write!(f, "unexpected end of input: needed {needed}, had {available}")
+                write!(
+                    f,
+                    "unexpected end of input: needed {needed}, had {available}"
+                )
             }
             CodecError::LengthLimitExceeded { limit, got } => {
                 write!(f, "length {got} exceeds the limit of {limit}")
@@ -80,7 +83,8 @@ impl Encoder {
     /// this: a non-zero pad would give a second encoding of the same value.
     pub fn write_bits(&mut self, bits: &[bool]) {
         self.write_u64(bits.len() as u64);
-        self.buf.extend_from_slice(&crate::transcript::pack_bits(bits));
+        self.buf
+            .extend_from_slice(&crate::transcript::pack_bits(bits));
     }
 
     pub fn finish(self) -> Vec<u8> {
@@ -234,7 +238,10 @@ mod tests {
         encoded.push(0);
         let mut dec = Decoder::new(&encoded);
         assert_eq!(dec.read_u32().unwrap(), 7);
-        assert_eq!(dec.finish(), Err(CodecError::TrailingBytes { remaining: 1 }));
+        assert_eq!(
+            dec.finish(),
+            Err(CodecError::TrailingBytes { remaining: 1 })
+        );
     }
 
     #[test]

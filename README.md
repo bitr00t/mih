@@ -117,4 +117,4 @@ justification of each dependency.
 
 ## License
 
-MIT
+MIT. See [`LICENSE`](LICENSE).

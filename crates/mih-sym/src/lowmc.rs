@@ -171,10 +171,7 @@ impl LowMcInstance {
         assert_eq!(plaintext.len(), self.params.n, "plaintext width mismatch");
         let mut builder = CircuitBuilder::new();
         let key = builder.input_bits(self.params.k);
-        let pt: Vec<WireId> = plaintext
-            .iter()
-            .map(|&bit| builder.constant(bit))
-            .collect();
+        let pt: Vec<WireId> = plaintext.iter().map(|&bit| builder.constant(bit)).collect();
         let out = self.emit(&mut builder, &pt, &key);
         builder.output_bits(&out);
         builder.build()
@@ -292,7 +289,10 @@ mod tests {
             let key = random_bits(&mut rng, TINY.k);
             let mut input = pt.clone();
             input.extend_from_slice(&key);
-            assert_eq!(circuit.evaluate(&input).unwrap(), instance.encrypt(&pt, &key));
+            assert_eq!(
+                circuit.evaluate(&input).unwrap(),
+                instance.encrypt(&pt, &key)
+            );
         }
     }
 
@@ -306,7 +306,10 @@ mod tests {
             let key = random_bits(&mut rng, PICNIC_L1.k);
             let mut input = pt.clone();
             input.extend_from_slice(&key);
-            assert_eq!(circuit.evaluate(&input).unwrap(), instance.encrypt(&pt, &key));
+            assert_eq!(
+                circuit.evaluate(&input).unwrap(),
+                instance.encrypt(&pt, &key)
+            );
         }
     }
 

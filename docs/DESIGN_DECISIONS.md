@@ -144,3 +144,41 @@ It assumes perfect bit packing, charges nothing for framing or length prefixes,
 and ignores the challenge. The real thing would be larger. This is deliberate:
 the baseline should be a lower bound on a bad idea, so that later improvements
 cannot be accused of beating a strawman.
+
+---
+
+## Housekeeping
+
+Decisions that belong to no phase.
+
+### rustfmt, adopted after Phase 0
+
+Phase 0 was written by hand and never formatted, which left 33 places across 16
+files that `cargo fmt` disagreed with. None of them were wrong, but a repository
+where the formatter has an opinion nobody acts on accumulates noise in every
+later diff: a one-line change arrives alongside a reflow of its neighbours, and
+review attention goes to the reflow.
+
+So `cargo fmt` now owns formatting, and `cargo fmt --check` joins the per-phase
+checklist alongside `cargo test`.
+
+`rustfmt.toml` sets two things and nothing else. The edition, because rustfmt
+parses differently without it. And `newline_style = "Unix"`, because development
+happens on Windows and the default preserves whatever it finds, which is how a
+file ends up half CRLF after one editor touches it.
+
+Everything else is left at the defaults. A formatter earns its keep by removing
+the argument, and a configuration file full of personal preferences puts the
+argument back.
+
+### MIT rather than a dual licence
+
+The manifest said `MIT OR Apache-2.0` and the README said MIT, which is the kind
+of disagreement that is invisible until someone wants to use the code. MIT wins,
+there is now a `LICENSE` file to point at, and the manifest matches it.
+
+The Rust ecosystem convention is the dual licence, and the reason for it is real:
+the Apache-2.0 half carries an explicit patent grant that MIT does not. For a
+learning implementation that nobody should be depending on, the simpler licence
+is the better fit. If this ever becomes something to depend on, that is the
+moment to revisit it.

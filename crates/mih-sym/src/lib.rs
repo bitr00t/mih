@@ -13,12 +13,18 @@
 //! circuit nobody chose to be convenient and against one that was.
 
 pub mod gf2;
-pub mod sha256;
 pub mod lowmc;
+pub mod sha256;
 
 pub use gf2::BitMatrix;
-pub use sha256::{sha256_block_circuit, BLOCK_BITS, DIGEST_BITS};
 pub use lowmc::{LowMcInstance, LowMcParams, PICNIC_L1, PICNIC_L5};
+pub use sha256::{sha256_block_circuit, BLOCK_BITS, DIGEST_BITS};
 
+/// AND gates in the single-block SHA-256 circuit.
+///
+/// Pinned as a constant rather than recomputed, so that a change in the builder
+/// or in the constructions shows up as a failing test and not as a quietly
+/// different number in the Phase 0 size table.
 pub const SHA256_AND_GATES: u32 = 22_296;
+/// Multiplicative depth of the single-block SHA-256 circuit.
 pub const SHA256_AND_DEPTH: u32 = 1_604;
