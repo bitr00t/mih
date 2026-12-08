@@ -7,5 +7,6 @@ repository.workspace = true
 description = "ZKB++: the optimised, non-interactive form of the ZKBoo proof"
 
 [dependencies]
+mih-circuit.workspace = true
 mih-core.workspace = true
 mih-zkboo.workspace = true

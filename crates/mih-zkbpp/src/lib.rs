@@ -14,12 +14,15 @@
 //! Phase 2 builds this in modules, each one commit, in dependency order:
 //!
 //! 1. `share` - pseudorandom input shares and the auxiliary remainder.
+//! 2. `view` - what actually travels, and what the verifier rebuilds from it.
 //!
-//! Still to come in this phase: the compact view, the Fiat-Shamir challenge,
-//! the proof structure, the prover, the verifier, and the size table.
+//! Still to come in this phase: the Fiat-Shamir challenge, the proof
+//! structure, the prover, the verifier, and the size table.
 
 pub mod share;
+pub mod view;
 
 pub use share::{
     auxiliary_is_opened, is_derivable, PartyRandomness, SeededSharing, AUXILIARY_PARTY,
 };
+pub use view::{rebuild, Binding, Opened, RebuildError, Rebuilt};
