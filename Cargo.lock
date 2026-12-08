@@ -99,8 +99,10 @@ name = "mih-wall"
 version = "0.1.0"
 dependencies = [
  "mih-circuit",
+ "mih-core",
  "mih-sym",
  "mih-zkboo",
+ "mih-zkbpp",
 ]
 
 [[package]]
