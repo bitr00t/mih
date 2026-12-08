@@ -118,7 +118,10 @@ mod tests {
             let error = |n: u32| (2.0f64 / 3.0).powi(n as i32);
             let target = 2.0f64.powi(-(lambda as i32));
             assert!(error(tau) <= target, "tau too small at lambda={lambda}");
-            assert!(error(tau - 1) > target, "tau not minimal at lambda={lambda}");
+            assert!(
+                error(tau - 1) > target,
+                "tau not minimal at lambda={lambda}"
+            );
         }
     }
 

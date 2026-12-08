@@ -35,7 +35,11 @@ pub enum CircuitError {
     /// A gate referenced a wire at or after its own position.
     NotTopological { gate: WireId, operand: WireId },
     /// An `Input(i)` gate referenced an input index outside the declared arity.
-    InputOutOfRange { gate: WireId, index: u32, arity: u32 },
+    InputOutOfRange {
+        gate: WireId,
+        index: u32,
+        arity: u32,
+    },
     /// An output referenced a wire that does not exist.
     OutputOutOfRange { output: usize, wire: WireId },
     /// The evaluator was handed the wrong number of input bits.
@@ -154,10 +158,7 @@ impl Circuit {
             let idx = idx as WireId;
             let check = |operand: WireId| -> Result<(), CircuitError> {
                 if operand >= idx {
-                    Err(CircuitError::NotTopological {
-                        gate: idx,
-                        operand,
-                    })
+                    Err(CircuitError::NotTopological { gate: idx, operand })
                 } else {
                     Ok(())
                 }
@@ -213,11 +214,7 @@ impl Circuit {
                 Gate::Not(a) => !wires[a as usize],
             };
         }
-        Ok(self
-            .outputs
-            .iter()
-            .map(|&w| wires[w as usize])
-            .collect())
+        Ok(self.outputs.iter().map(|&w| wires[w as usize]).collect())
     }
 
     /// Evaluate and additionally return the output bit of every AND gate, in

@@ -29,7 +29,11 @@ fn main() {
     let start = Instant::now();
     let sha = sha256_block_circuit();
     let sha_build = start.elapsed();
-    rows.push(("SHA-256, one block", sha.stats(), estimate_circuit(&sha, LAMBDA)));
+    rows.push((
+        "SHA-256, one block",
+        sha.stats(),
+        estimate_circuit(&sha, LAMBDA),
+    ));
 
     let l1 = LowMcInstance::generate(PICNIC_L1, [0x11; 32]);
     let l1_pt = vec![false; PICNIC_L1.n];

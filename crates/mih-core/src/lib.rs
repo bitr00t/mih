@@ -10,15 +10,15 @@
 //! what, in which order, with which tags - is the project's own, because that
 //! structure is where these schemes actually break.
 
-pub mod transcript;
+pub mod codec;
 pub mod commit;
 pub mod prg;
-pub mod codec;
+pub mod transcript;
 
-pub use transcript::{pack_bits, unpack_bits, Transcript};
+pub use codec::{CodecError, Decoder, Encoder};
 pub use commit::{commit, verify, Commitment, Position, COMMITMENT_LEN, OPENING_LEN};
 pub use prg::{Prg, Seed, SEED_LEN};
-pub use codec::{CodecError, Decoder, Encoder};
+pub use transcript::{pack_bits, unpack_bits, Transcript};
 
 #[cfg(test)]
 mod tests {
@@ -79,7 +79,10 @@ mod tests {
         t.absorb("statement", b"y");
         let first = t.challenge_array::<32>("e");
         let second = t.challenge_array::<32>("e");
-        assert_ne!(first, second, "same label must not yield the same challenge twice");
+        assert_ne!(
+            first, second,
+            "same label must not yield the same challenge twice"
+        );
     }
 
     #[test]
@@ -92,7 +95,10 @@ mod tests {
         assert!(indices.iter().all(|&i| i < 3));
         for value in 0..3u32 {
             let count = indices.iter().filter(|&&i| i == value).count();
-            assert!((800..1200).contains(&count), "value {value} appeared {count} times");
+            assert!(
+                (800..1200).contains(&count),
+                "value {value} appeared {count} times"
+            );
         }
     }
 
@@ -105,13 +111,16 @@ mod tests {
             assert_eq!(unpack_bits(&packed, len), bits);
         }
     }
-	
-	#[test]
+
+    #[test]
     fn a_commitment_survives_an_encode_decode_round_trip() {
         let mut prg = Prg::from_seed([3; SEED_LEN]);
         let opening = prg.next_bytes::<OPENING_LEN>();
         let view = prg.next_bits(1234);
-        let position = Position { repetition: 0, party: 2 };
+        let position = Position {
+            repetition: 0,
+            party: 2,
+        };
 
         let mut enc = Encoder::new();
         enc.write_bits(&view);
