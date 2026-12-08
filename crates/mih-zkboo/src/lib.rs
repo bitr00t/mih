@@ -16,15 +16,20 @@
 //! 5. `proof` - the transmittable object and its canonical encoding.
 //! 6. `prove` - the prover, with the move order enforced by the API.
 //! 7. `verify` - the four checks, and what each of them closes.
+//! 8. `simulate` - zero-knowledge as something that runs rather than something
+//!    that is argued.
 //!
-//! Still to come in this phase: the simulator that turns the zero-knowledge
-//! argument into a runnable test.
+//! Phase 1 is complete. What it does not do: the protocol is interactive, the
+//! challenge comes from the verifier rather than from the transcript, and a
+//! view still carries its input share and its AND outputs in full. Those are
+//! Phase 2.
 
 pub mod decompose;
 pub mod params;
 pub mod proof;
 pub mod prove;
 pub mod share;
+pub mod simulate;
 pub mod verify;
 pub mod view;
 
@@ -35,5 +40,6 @@ pub use params::{repetitions, soundness_bits, Parameters, CHALLENGES, OPENED_VIE
 pub use proof::{Proof, ProofError, ProofShape, Round};
 pub use prove::{Committed, ProveError, Prover};
 pub use share::{reconstruct, Sharing};
+pub use simulate::{simulate, SimulateError};
 pub use verify::{draw_challenges, verify, VerifyError};
 pub use view::{PartyRandomness, View, ViewError, ViewShape};
