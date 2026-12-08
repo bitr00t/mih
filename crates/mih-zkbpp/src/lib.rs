@@ -17,16 +17,19 @@
 //! 2. `view` - what actually travels, and what the verifier rebuilds from it.
 //! 3. `challenge` - Fiat-Shamir, and what has to be bound in for it to hold.
 //! 4. `proof` - the compact object, its encoding, and where its bytes go.
+//! 5. `prove` - one call, because there is nothing left to wait for.
 //!
-//! Still to come in this phase: the prover, the verifier, and the size table.
+//! Still to come in this phase: the verifier, and the size table.
 
 pub mod challenge;
 pub mod proof;
+pub mod prove;
 pub mod share;
 pub mod view;
 
 pub use challenge::{derive, PROTOCOL};
 pub use proof::{Proof, ProofError, ProofShape, Round, SizeBreakdown};
+pub use prove::{ProveError, Prover};
 pub use share::{
     auxiliary_is_opened, is_derivable, PartyRandomness, SeededSharing, AUXILIARY_PARTY,
 };
