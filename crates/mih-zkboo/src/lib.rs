@@ -15,15 +15,17 @@
 //! 4. `view` - what a party saw, what a seed unlocks, and how it is committed.
 //! 5. `proof` - the transmittable object and its canonical encoding.
 //! 6. `prove` - the prover, with the move order enforced by the API.
+//! 7. `verify` - the four checks, and what each of them closes.
 //!
-//! Still to come in this phase: the verifier, and the simulator that turns the
-//! zero-knowledge argument into a runnable test.
+//! Still to come in this phase: the simulator that turns the zero-knowledge
+//! argument into a runnable test.
 
 pub mod decompose;
 pub mod params;
 pub mod proof;
 pub mod prove;
 pub mod share;
+pub mod verify;
 pub mod view;
 
 pub use decompose::{
@@ -33,4 +35,5 @@ pub use params::{repetitions, soundness_bits, Parameters, CHALLENGES, OPENED_VIE
 pub use proof::{Proof, ProofError, ProofShape, Round};
 pub use prove::{Committed, ProveError, Prover};
 pub use share::{reconstruct, Sharing};
+pub use verify::{draw_challenges, verify, VerifyError};
 pub use view::{PartyRandomness, View, ViewError, ViewShape};
