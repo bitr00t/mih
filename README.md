@@ -9,14 +9,14 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phase 0 of seven is complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+Phases 0 and 1 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
 plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
 actually delivered.
 
 | Phase | Contents                                                                                               | State       |
 | ----- | ------------------------------------------------------------------------------------------------------ | ----------- |
 | 0     | Circuit IR, SHA-256 and LowMC as circuits, transcript, commitments, PRG, encoding, baseline size model | done        |
-| 1     | ZKBoo: the (2,3)-decomposition, interactive                                                            | not started |
+| 1     | ZKBoo: the (2,3)-decomposition, interactive                                                            | done        |
 | 2     | ZKB++: Fiat-Shamir, seed trees, size reduction                                                         | not started |
 | 3     | KKW: preprocessing model, cut-and-choose                                                               | not started |
 | 4     | Picnic-style signature scheme                                                                          | not started |
@@ -65,6 +65,11 @@ has more than twice as many gates in total and produces a proof 27 times smaller
 because it was designed for exactly this cost model. This is why Phase 4 will
 build its signature scheme on LowMC and not on a standard hash.
 
+**ZKBoo already halves it.** A view carries a 32-byte seed instead of its
+randomness tape, so a SHA-256 proof comes to 1.24 MiB against the 2.38 MiB
+baseline. That is the only saving ZKBoo makes on its own, and Phase 2 is about
+applying the same idea to everything else in a view.
+
 **The factor of 219 is the real enemy.** A single run of the naive protocol
 catches a cheating prover with probability only 1/3, so soundness is bought by
 repetition, and everything else in the proof gets multiplied by it. Phase 2
@@ -78,6 +83,7 @@ crates/mih-circuit   boolean circuit IR, builder, evaluator, cost statistics
 crates/mih-core      transcript, commitments, PRG, canonical encoding
 crates/mih-sym       SHA-256 and LowMC as circuits, GF(2) matrices
 crates/mih-wall      the baseline proof-size model and its benchmark
+crates/mih-zkboo     ZKBoo: parameters, sharing, decomposition, prover, verifier, simulator
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is
