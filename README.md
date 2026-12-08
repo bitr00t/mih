@@ -66,7 +66,7 @@ because it was designed for exactly this cost model. This is why Phase 4 will
 build its signature scheme on LowMC and not on a standard hash.
 
 **ZKBoo already halves it.** A view carries a 32-byte seed instead of its
-randomness tape, so a SHA-256 proof comes to 1.24 MiB against the 2.38 MiB
+randomness tape, so a SHA-256 proof comes to 1.26 MB against the 2.49 MB
 baseline. That is the only saving ZKBoo makes on its own, and Phase 2 is about
 applying the same idea to everything else in a view.
 

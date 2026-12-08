@@ -164,13 +164,23 @@ every check a real proof does.
 A SHA-256 preimage proof at 128-bit soundness, from `ProofShape::encoded_len`:
 
 ```
-Phase 1 (ZKBoo)        1,295,206 bytes   1.24 MiB
+Phase 1 (ZKBoo)        1,321,486 bytes   1.26 MiB
 Phase 0 baseline       2,490,468 bytes   2.38 MiB
-                                         factor 1.92
+                                         factor 1.88
 ```
 
 The whole saving is the seed replacing the tape. ZKBoo halves the naive baseline
 without doing anything clever; the clever part is Phase 2.
+
+> **Corrected in Phase 2.** This entry first recorded 1,295,206 bytes and a
+> factor of 1.92. That number was computed before the three output shares were
+> added to `Round`, which happened later in the same phase when the verifier was
+> written and the omission surfaced. The figure was never recomputed, so the
+> checkpoint carried a size the code had not produced since.
+>
+> It went unnoticed because nothing checked it: the number was computed by hand
+> from `ProofShape::encoded_len` and pasted in. Phase 2's benchmark now measures
+> an actual encoded proof alongside the model, which is what caught it.
 
 ### Verified
 
@@ -205,8 +215,9 @@ it claims. Both mistakes are recorded in the test comments.
   Phase 2, and `draw_challenges` is shaped so that the call site barely changes.
 - **Views carry everything.** The input share and the AND outputs are transmitted
   in full. Phase 2 re-derives what it can from seeds and adds seed trees.
-- **No proof-size benchmark yet.** The 1.24 MiB figure is computed from the
-  encoding, not measured on a produced proof. Phase 2 should measure both.
+- **No proof-size benchmark yet.** The figure above is computed from the
+  encoding, not measured on a produced proof. Phase 2 measures both — and the
+  first thing that turned up was that this figure had gone stale.
 - **Nothing is constant-time.** The prover branches on witness-dependent data
   throughout.
 
