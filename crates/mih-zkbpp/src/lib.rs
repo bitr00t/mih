@@ -1,0 +1,25 @@
+//! ZKB++: the same proof, carrying much less.
+//!
+//! Phase 1 implemented ZKBoo and produced a SHA-256 preimage proof of 1.32 MB.
+//! Nothing about the argument was wasteful; the transmission was. Most of what a
+//! ZKBoo proof carries is either recomputable by the verifier or derivable from
+//! a seed it already receives.
+//!
+//! ZKB++ (Chase et al., CCS 2017) is that observation applied six times over,
+//! plus Fiat-Shamir to remove the verifier from the loop. The published figures
+//! for a SHA-256 preimage at 128-bit soundness are about 1287 KB for ZKBoo and
+//! about 618 KB for ZKB++, so the target for this phase is roughly half of what
+//! Phase 1 produces.
+//!
+//! Phase 2 builds this in modules, each one commit, in dependency order:
+//!
+//! 1. `share` - pseudorandom input shares and the auxiliary remainder.
+//!
+//! Still to come in this phase: the compact view, the Fiat-Shamir challenge,
+//! the proof structure, the prover, the verifier, and the size table.
+
+pub mod share;
+
+pub use share::{
+    auxiliary_is_opened, is_derivable, PartyRandomness, SeededSharing, AUXILIARY_PARTY,
+};

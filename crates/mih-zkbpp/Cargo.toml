@@ -1,0 +1,11 @@
+[package]
+name = "mih-zkbpp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZKB++: the optimised, non-interactive form of the ZKBoo proof"
+
+[dependencies]
+mih-core.workspace = true
+mih-zkboo.workspace = true
