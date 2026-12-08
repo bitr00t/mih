@@ -16,15 +16,17 @@
 //! 1. `share` - pseudorandom input shares and the auxiliary remainder.
 //! 2. `view` - what actually travels, and what the verifier rebuilds from it.
 //! 3. `challenge` - Fiat-Shamir, and what has to be bound in for it to hold.
+//! 4. `proof` - the compact object, its encoding, and where its bytes go.
 //!
-//! Still to come in this phase: the proof structure, the prover, the verifier,
-//! and the size table.
+//! Still to come in this phase: the prover, the verifier, and the size table.
 
 pub mod challenge;
+pub mod proof;
 pub mod share;
 pub mod view;
 
 pub use challenge::{derive, PROTOCOL};
+pub use proof::{Proof, ProofError, ProofShape, Round, SizeBreakdown};
 pub use share::{
     auxiliary_is_opened, is_derivable, PartyRandomness, SeededSharing, AUXILIARY_PARTY,
 };
