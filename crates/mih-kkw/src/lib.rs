@@ -39,6 +39,7 @@ pub mod preprocess;
 pub mod proof;
 pub mod prove;
 pub mod tree;
+pub mod verify;
 
 pub use instance::{aux_travels, Built, Online, Rebuilt};
 pub use online::{mask_input, unmask_output, Execution, OnlineError, Replay};
@@ -53,3 +54,4 @@ pub use preprocess::{
 pub use proof::{Binding, Proof, ProofError, ProofShape, SizeBreakdown, PROTOCOL};
 pub use prove::{ProveError, Prover};
 pub use tree::{reconstruct, reconstruct_all_but_one, Opening, SeedTree, TreeError};
+pub use verify::{verify, VerifyError};
