@@ -33,8 +33,10 @@
 //! Still to come in this phase: the four-row size table and the checkpoint.
 
 pub mod params;
+pub mod tree;
 
 pub use params::{
     best_for_parties, minimal_online, search, soundness_bits, soundness_error, Candidate,
     Parameters, SizeModel, MIN_PARTIES,
 };
+pub use tree::{reconstruct, reconstruct_all_but_one, Opening, SeedTree, TreeError};
