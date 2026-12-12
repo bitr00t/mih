@@ -10,7 +10,14 @@
 //! and the parameters alone; the measured size is the length of an encoded
 //! proof that a verifier accepted. Keeping both is what stops a size model from
 //! drifting away from the thing it claims to describe, which is exactly what
-//! happened once in Phase 1 when a length prefix was forgotten.
+//! happened once in Phase 1 when a length prefix was forgotten, and again in
+//! Phase 3 when a per-instance commitment was left out of the model.
+//!
+//! The KKW row's measured column is an average over several seeds, and the
+//! others are single exact encodings. The difference is not sloppiness: a KKW
+//! proof's length genuinely varies with the challenge, because the last party's
+//! `aux` travels only in the runs that do not seal that party. One sample of it
+//! would carry a few KB of noise into a table whose point is comparison.
 
 use std::time::Instant;
 
@@ -22,6 +29,17 @@ use mih_wall::{estimate_circuit, repetitions};
 use mih_zkboo::params::Parameters;
 
 const LAMBDA: u32 = 128;
+
+/// Party count for the KKW row.
+///
+/// The search would happily go further: `N = 64` is smaller again on SHA-256,
+/// and smaller still at 256. But the prover checks every one of the `M`
+/// preprocessing instances for all `N` parties, so the table would take minutes
+/// to print for a last few percent. Sixteen is the knee.
+const KKW_PARTIES: usize = 16;
+
+/// Seeds averaged for the KKW measured column.
+const KKW_SAMPLES: u8 = 3;
 
 struct Row {
     name: &'static str,
@@ -97,6 +115,89 @@ fn zkbpp(circuit: &Circuit, witness: &[bool], parameters: Parameters) -> (Row, S
     )
 }
 
+/// Model and measure a KKW proof (Phase 3).
+///
+/// Unlike the earlier rows this one chooses its own parameters, because KKW has
+/// parameters worth choosing: the online count `tau` trades against the
+/// instance count `M`, and the balance moves with the circuit. On SHA-256 the
+/// search lands far from where it lands on LowMC, and using one set for both
+/// would misreport whichever one it was not chosen for.
+fn kkw(circuit: &Circuit, witness: &[bool]) -> (Row, String, String) {
+    let model = mih_kkw::params::SizeModel::of(circuit);
+    let candidate = mih_kkw::params::best_for_parties(&model, LAMBDA, KKW_PARTIES)
+        .expect("a parameter set exists at this party count");
+    let p = candidate.parameters;
+    let output = circuit.evaluate(witness).expect("the witness fits");
+
+    let mut total = 0u64;
+    let mut smallest = usize::MAX;
+    let mut largest = 0usize;
+    let mut last = None;
+    for seed in 0..KKW_SAMPLES {
+        let proof = mih_kkw::prove::Prover::new(circuit, p)
+            .prove(witness, &mut Prg::from_seed([seed; SEED_LEN]))
+            .expect("the witness fits the circuit");
+        mih_kkw::verify::verify(circuit, p, &output, &proof).expect("an honest proof");
+        let len = proof.encoded_len();
+        total += len as u64;
+        smallest = smallest.min(len);
+        largest = largest.max(len);
+        last = Some(proof);
+    }
+
+    let setting = format!(
+        "  KKW parameters for this circuit: N = {}, M = {}, tau = {}, {:.1} bits of soundness
+  measured over {KKW_SAMPLES} seeds, {} to {}
+",
+        p.parties(),
+        p.instances(),
+        p.online(),
+        -mih_kkw::params::soundness_error(p.parties(), p.instances(), p.online())
+            .0
+            .log2(),
+        bytes(smallest as u64),
+        bytes(largest as u64)
+    );
+
+    let proof = last.expect("at least one sample");
+    let breakdown = proof.size_breakdown();
+    let mut report = String::new();
+    report.push_str(&format!(
+        "{:<24}{:>12}{:>9}\n",
+        "component", "bytes", "share"
+    ));
+    for (label, part) in [
+        ("sealed broadcasts", breakdown.sealed_broadcasts),
+        ("aux", breakdown.aux),
+        ("opened online commits", breakdown.opened_online_commitments),
+        ("party trees", breakdown.party_trees),
+        ("cut-and-choose tree", breakdown.cut_and_choose_tree),
+        ("masked inputs", breakdown.masked_inputs),
+        ("sealed commitments", breakdown.sealed_commitments),
+        ("sealed output shares", breakdown.sealed_output_shares),
+        ("framing", breakdown.framing),
+        ("challenge", breakdown.challenge),
+        ("statement", breakdown.statement),
+    ] {
+        report.push_str(&format!(
+            "{:<24}{:>12}{:>8.1}%\n",
+            label,
+            part,
+            breakdown.share(part)
+        ));
+    }
+
+    (
+        Row {
+            name: "KKW (Phase 3)",
+            modelled: candidate.estimated_bytes as u64,
+            measured: Some(total / KKW_SAMPLES as u64),
+        },
+        setting,
+        report,
+    )
+}
+
 fn table(title: &str, circuit: &Circuit, witness: &[bool], parameters: Parameters) -> String {
     let naive = estimate_circuit(circuit, LAMBDA);
     let mut rows = vec![Row {
@@ -107,6 +208,8 @@ fn table(title: &str, circuit: &Circuit, witness: &[bool], parameters: Parameter
     rows.push(zkboo(circuit, witness, parameters));
     let (zkbpp_row, _) = zkbpp(circuit, witness, parameters);
     rows.push(zkbpp_row);
+    let (kkw_row, kkw_setting, _) = kkw(circuit, witness);
+    rows.push(kkw_row);
 
     let baseline = naive.total_bytes as f64;
     let mut out = String::new();
@@ -134,6 +237,7 @@ fn table(title: &str, circuit: &Circuit, witness: &[bool], parameters: Parameter
             baseline / reference
         ));
     }
+    out.push_str(&kkw_setting);
     out
 }
 
@@ -180,6 +284,11 @@ fn main() {
     print!("{breakdown}");
     println!();
 
+    let (_, _, kkw_breakdown) = kkw(&sha, &sha_witness);
+    println!("Where a KKW SHA-256 proof's bytes go:");
+    print!("{kkw_breakdown}");
+    println!();
+
     let start = Instant::now();
     let proof = mih_zkbpp::prove::Prover::new(&sha, parameters)
         .prove(&sha_witness, &mut Prg::from_seed([3u8; SEED_LEN]))
@@ -195,8 +304,11 @@ fn main() {
     println!("  ZKB++ verify, SHA-256: {verify_time:?}");
     println!("  whole SHA-256 table:   {sha_elapsed:?}");
     println!();
-    println!("The AND outputs are what is left. Phase 3 attacks the repetition");
-    println!("count rather than the cost of a repetition, which is the only");
-    println!("direction with anything still in it.");
+    println!("Three phases of work and the AND gates are still the proof. ZKBoo");
+    println!("and ZKB++ cut what a repetition costs; KKW cut how many there are,");
+    println!("from 219 down to tau, and the sealed broadcasts plus aux still come");
+    println!("to four fifths of what is left. Both of those are one bit per AND");
+    println!("gate per online run, so the remaining directions are a cheaper");
+    println!("circuit or a construction that stops paying per gate at all.");
     println!();
 }

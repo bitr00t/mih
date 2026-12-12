@@ -9,7 +9,7 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phases 0, 1 and 2 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+Phases 0 to 3 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
 plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
 actually delivered.
 
@@ -18,7 +18,7 @@ actually delivered.
 | 0     | Circuit IR, SHA-256 and LowMC as circuits, transcript, commitments, PRG, encoding, baseline size model | done        |
 | 1     | ZKBoo: the (2,3)-decomposition, interactive                                                            | done        |
 | 2     | ZKB++: Fiat-Shamir, size reduction                                                                     | done        |
-| 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | not started |
+| 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | done        |
 | 4     | Picnic-style signature scheme                                                                          | not started |
 | 5     | Typed frontend: leakage types and a soundness budget                                                   | not started |
 | 6     | A modern variant (VOLEitH / TCitH / SDitH), writeup                                                    | not started |
@@ -72,14 +72,39 @@ baseline. That is the only saving ZKBoo makes on its own.
 **ZKB++ halves it again.** Everything else in a view is either recomputable or
 derivable from a seed the verifier already has, so a SHA-256 proof comes to
 644 KB. At that point 95% of the proof is one thing — the AND outputs of a
-single opened view — and no further trimming has anywhere to go. Phase 3
-attacks the 219 repetitions instead.
+single opened view — and no further trimming has anywhere to go.
 
 **The factor of 219 is the real enemy.** A single run of the naive protocol
 catches a cheating prover with probability only 1/3, so soundness is bought by
 repetition, and everything else in the proof gets multiplied by it. Phase 2
 attacks the per-repetition cost by re-deriving views from seeds; Phase 3 changes
 the protocol so that the per-run soundness error is much smaller to begin with.
+
+**KKW cuts the repetitions rather than their cost.** Move the expensive part
+into a preprocessing phase, check it by opening most of the instances, and run
+the online phase with 16 parties instead of 3 so that guessing the sealed one
+costs the cheater a factor of `N` rather than a factor of 3. A SHA-256 proof
+comes to 203 KB, twelve times under the baseline, from 32 online runs instead
+of 219:
+
+```
+construction            modelled      measured    vs naive
+naive MPCitH             2.49 MB             -       1.00x
+ZKBoo (Phase 1)          1.32 MB       1.32 MB       1.88x
+ZKB++ (Phase 2)         644.1 KB      644.0 KB       3.87x
+KKW (Phase 3)           201.5 KB      203.3 KB      12.25x
+```
+
+The bill is time: the prover now runs every one of the `M = 512` preprocessing
+instances *and* their online phases, which is four seconds against ZKB++'s two
+hundred milliseconds. Phase 4 is where that stops being a footnote.
+
+**And the AND gates are still the proof.** 85% of a KKW proof is the sealed
+party's broadcasts plus the last party's correction bits, and both are one bit
+per AND gate per online run. Three phases of size reduction have changed the
+multiplier in front of the AND count without touching the AND count itself,
+which is why Phase 4 builds its signature on LowMC's 600 AND gates and not on
+SHA-256's 22,296.
 
 ## Layout
 
@@ -90,6 +115,7 @@ crates/mih-sym       SHA-256 and LowMC as circuits, GF(2) matrices
 crates/mih-wall      the baseline proof-size model and its benchmark
 crates/mih-zkboo     ZKBoo: parameters, sharing, decomposition, prover, verifier, simulator
 crates/mih-zkbpp     ZKB++: pseudorandom shares, Fiat-Shamir, the compact proof
+crates/mih-kkw       KKW: N-party preprocessing, cut-and-choose, seed trees, parameter search
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is
@@ -100,8 +126,11 @@ structures, so it should stay free of everything else.
 
 ```sh
 cargo test                 # the full suite, including the differential tests
-cargo bench -p mih-wall    # prints the baseline table above
+cargo bench -p mih-wall    # prints the size table above
 ```
+
+The benchmark proves and verifies every construction in the table for both
+circuits, which takes about a minute, most of it KKW's cut-and-choose.
 
 Requires a stable Rust toolchain; developed against 1.75.
 

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/mih-circuit",
     "crates/mih-core",
+    "crates/mih-kkw",
     "crates/mih-sym",
     "crates/mih-wall",
     "crates/mih-zkboo",
@@ -18,6 +19,7 @@ repository = "https://github.com/bitr00t/mih"
 [workspace.dependencies]
 mih-circuit = { path = "crates/mih-circuit" }
 mih-core = { path = "crates/mih-core" }
+mih-kkw = { path = "crates/mih-kkw" }
 mih-sym = { path = "crates/mih-sym" }
 sha2 = "0.10.8"
 rand_core = "0.6.4"

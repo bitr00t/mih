@@ -365,3 +365,168 @@ what caught it. See the correction above.
 - The seed expansion is positional and word-aligned: tape, then opening, then
   share, advancing in 32-bit words. Phase 3 adds more to unlock from one seed
   and will need to extend that layout rather than reorder it.
+
+---
+
+## Phase 3 — KKW, preprocessing and cut-and-choose
+
+### Built
+
+- `mih-kkw/params`: the soundness expression
+  `max over k of C(k, M-tau) / (C(M, M-tau) * N^(k-M+tau))`, evaluated in
+  logarithms over a cached table of log-factorials; `minimal_online`, which
+  finds the smallest sufficient `tau`; a size model; and a search that
+  enumerates `(N, M, tau)` and reports the smallest estimate at a given
+  security level.
+- `mih-kkw/tree`: seed trees over a binary heap of `2 * leaves - 1` nodes, with
+  `open_all_but_one` for the party trees and `open_subset` for the
+  cut-and-choose tree. Expansion binds the node's position, so a seed cannot be
+  replayed at another place in the tree. An opening carries bare seeds and no
+  positions; the verifier recomputes the cover.
+- `mih-kkw/preprocess`: per-party mask and product shares derived from a seed,
+  the `aux` correction bits that make the last party's shares consistent, and
+  `check`, which recomputes `aux` for an opened instance and reports the gate it
+  disagrees at.
+- `mih-kkw/online`: the masked-value online phase. `run` executes all `N`
+  parties, `replay` reconstructs from the `N - 1` opened ones plus the sealed
+  party's broadcast bits, and `unmask_output` recovers the statement.
+- `mih-kkw/instance`: per-party commitments with the last party's `aux` folded
+  into its payload, separate online commitments, the fold to an instance
+  commitment, and `rebuild`, which reconstructs an instance from an opening.
+- `mih-kkw/proof`: proof structure, encoding, the Fiat-Shamir challenge, and a
+  per-component size breakdown asserted equal to the encoded length.
+- `mih-kkw/prove` and `mih-kkw/verify`: the prover and the verifier.
+- `mih-wall`: the size table now has four rows.
+
+109 tests in `mih-kkw`.
+
+### Measured
+
+The table, from `cargo bench -p mih-wall`, with parameters searched per circuit
+at 128-bit soundness:
+
+```
+SHA-256, one block (22296 AND gates)
+construction            modelled      measured    vs naive
+naive MPCitH             2.49 MB             -       1.00x
+ZKBoo (Phase 1)          1.32 MB       1.32 MB       1.88x
+ZKB++ (Phase 2)         644.1 KB      644.0 KB       3.87x
+KKW (Phase 3)           201.5 KB      203.3 KB      12.25x
+  N = 16, M = 512, tau = 32, 128.0 bits
+
+LowMC 128/128/10/20 (600 AND gates)
+naive MPCitH             93.7 KB             -       1.00x
+ZKBoo (Phase 1)         102.1 KB      102.1 KB       0.92x
+ZKB++ (Phase 2)          43.2 KB       43.4 KB       2.16x
+KKW (Phase 3)            23.3 KB       24.6 KB       3.81x
+  N = 16, M = 172, tau = 44, 128.2 bits
+```
+
+Where a KKW SHA-256 proof's bytes go:
+
+```
+component                  bytes    share
+sealed broadcasts          89184    43.5%
+aux                        86397    42.1%
+opened online commits      15360     7.5%
+party trees                 4096     2.0%
+cut-and-choose tree         3360     1.6%
+masked inputs               2048     1.0%
+sealed commitments          2048     1.0%
+sealed output shares        1024     0.5%
+framing                     1328     0.6%
+challenge                    256     0.1%
+statement                     40     0.0%
+```
+
+Rough prover timings on SHA-256, single samples: 0.9 s at `N = 4, M = 218`,
+4.0 s at `N = 16, M = 352`, 10.5 s at `N = 32, M = 462`. The verifier is about
+a third of that throughout. The cost is the cut-and-choose, and it falls on the
+prover twice over: all `M` preprocessing instances, and all `M` online
+executions as well.
+
+### Verified
+
+- The soundness expression reproduces all six published parameter sets —
+  `(4, 218, 65)`, `(8, 252, 44)`, `(16, 352, 33)`, `(32, 462, 27)`,
+  `(64, 631, 23)`, `(128, 916, 20)` — at 128.0 to 128.1 bits, each minimal in
+  `tau`, each with its worst `k` strictly inside the range.
+- The search, pointed at LowMC with `N = 64`, returns `M = 631, tau = 23`:
+  the paper's own set for that party count, arrived at from the size model
+  rather than looked up.
+- Honest proofs verify. Tampering with the masked input, a broadcast bit, an
+  `aux` bit, a commitment, an opened seed, a tree node, the statement or any
+  index in the proof is rejected, each by the check it belongs to.
+- An instance whose `aux` is wrong is reported with the gate it fails at — the
+  one error in three phases that points at a location, because `aux` is checked
+  per gate against a recomputation rather than through a hash.
+
+### Three things the tests found
+
+**The parameter search was choosing `tau` by binary search over a curve that is
+not monotone.** Soundness in `tau` rises to a peak near `M/2` and then falls
+back to nothing at `tau = M`, where nothing is opened and a prover who botched
+every preprocessing instance wins outright. The monotonicity test that gave
+confidence swept `tau` only to 40, entirely inside the rising part. Replaced
+with a linear scan, and the curve's actual shape is now three tests: it rises
+then falls, `tau = M` proves nothing, and the sufficient range is an interval —
+for `N = 16, M = 352` it is `[33, 326]`.
+
+**The size model was missing a term, and a measurement found it.** The
+verifier never receives the opened instances' masked inputs, so it cannot
+recompute their online commitments, so those `M - tau` commitments travel in the
+proof. That is 7.5% of a SHA-256 proof and it grows with `M` while every other
+term shrinks, which is exactly the shape that moves an optimum. Until it was
+added the search recommended a larger `M` than the encoding liked.
+
+**A KKW proof's size is not fixed by its parameters.** The last party's `aux`
+travels only in the runs that do not seal that party, so the count of `aux`
+blocks is a draw around `tau * (N - 1) / N`, each block one bit per AND gate.
+Across seven seeds at `N = 16, M = 352` the measured size ran from 199,958 to
+208,375 bytes — a spread wider than the gap to the neighbouring parameter sets.
+A single measurement of one set against another orders them by nothing. The
+model estimates the mean and says so.
+
+### A design error the paper caught
+
+The first version of the proof structure derived the challenge from the
+preprocessing commitments and the masked outputs, drew the cut-and-choose
+subset, and only then ran the online phase for the `tau` chosen instances. That
+is the interactive protocol with the rounds collapsed in the wrong order: in the
+non-interactive form both the opened set and the sealed parties come out of a
+single hash, which means every online transcript has to be fixed before the
+challenge exists. The prover therefore runs the online phase for all `M`
+instances and commits to each, and the `M - tau` that end up opened have their
+online commitments sent so the verifier can bind them too. Found by reading
+Figure 2 after the module was written, which is later than it should have been.
+
+### Deliberately not done
+
+- **No Unruh transform**, as in Phase 2, and now with one more reason: the
+  challenge is a single hash over `2M` commitments, so a QROM treatment would
+  have to cover the cut-and-choose as well.
+- **Nothing is constant-time**, including the mask derivation, which is
+  witness-dependent in the online phase.
+- **No multithreading.** The `M` instances are embarrassingly parallel and the
+  prover is seconds long because of them. Left serial: it is a dependency and a
+  source of nondeterminism in exchange for a constant factor, and the point here
+  is proof size.
+- **The size model omits framing.** About 0.6% of a proof, and keeping it out
+  is what keeps the modelled and measured columns independent.
+
+### Notes for Phase 4
+
+- Parameters are per circuit. LowMC at `N = 64` wants `M = 631, tau = 23`,
+  SHA-256 at `N = 16` wants `M = 512, tau = 32`, and the signature scheme
+  should search rather than inherit a constant.
+- The prover's cost is `N * M` twice over. A signature that takes four seconds
+  to produce is not a signature, so Phase 4 either moves down to `N = 4` and
+  accepts 340 KB, or parallelises, or both. This is the first phase where the
+  timing column stops being a footnote.
+- `aux` and the sealed broadcasts are 85% of the proof and both are one bit per
+  AND gate per online run. LowMC's 600 AND gates against SHA-256's 22,296 is
+  the whole argument for Phase 4's choice of one-way function, and it is now
+  measured rather than asserted.
+- The seed layout gained a second opening value per party (preprocessing and
+  online commitments open separately). Phase 4 adds a salt and must extend that
+  layout at the end rather than reorder it.
