@@ -12,6 +12,7 @@ mih-zkboo.workspace = true
 
 [dev-dependencies]
 mih-core.workspace = true
+mih-kkw.workspace = true
 mih-sym.workspace = true
 mih-zkbpp.workspace = true
 
