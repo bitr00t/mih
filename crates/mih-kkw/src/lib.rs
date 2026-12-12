@@ -32,11 +32,13 @@
 //!
 //! Still to come in this phase: the four-row size table and the checkpoint.
 
+pub mod instance;
 pub mod online;
 pub mod params;
 pub mod preprocess;
 pub mod tree;
 
+pub use instance::{aux_travels, Built, Online, Rebuilt};
 pub use online::{mask_input, unmask_output, Execution, OnlineError, Replay};
 pub use params::{
     best_for_parties, minimal_online, search, soundness_bits, soundness_error, Candidate,
