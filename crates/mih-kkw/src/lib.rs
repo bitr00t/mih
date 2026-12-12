@@ -36,6 +36,7 @@ pub mod instance;
 pub mod online;
 pub mod params;
 pub mod preprocess;
+pub mod proof;
 pub mod tree;
 
 pub use instance::{aux_travels, Built, Online, Rebuilt};
@@ -48,4 +49,5 @@ pub use preprocess::{
     check, corrected_product_share, party_wire_masks, reconstruct_masks, Layout, Masks,
     PartyShares, PreprocessError, Preprocessing,
 };
+pub use proof::{Binding, Proof, ProofError, ProofShape, SizeBreakdown, PROTOCOL};
 pub use tree::{reconstruct, reconstruct_all_but_one, Opening, SeedTree, TreeError};
