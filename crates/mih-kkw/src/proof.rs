@@ -195,7 +195,30 @@ pub fn derive(
     claimed_output: &[bool],
     bindings: &[Binding],
 ) -> (Vec<usize>, Vec<usize>) {
+    derive_in_context(circuit, parameters, claimed_output, bindings, &[])
+}
+
+/// The same derivation, with caller-supplied bytes bound into the challenge.
+///
+/// A proof on its own needs nothing here, and [`derive`] passes an empty
+/// context. A caller that is proving something *about* an external object — a
+/// signature scheme proving knowledge of a key with respect to a message — has
+/// to bind that object into the challenge, or its proof transfers to any other
+/// object with the same statement.
+///
+/// The context is opaque to this crate deliberately. What it means is the
+/// caller's business; all that matters here is that it is absorbed before the
+/// challenge is drawn, under its own label and with its length, so that no two
+/// different contexts can produce the same absorption.
+pub fn derive_in_context(
+    circuit: &Circuit,
+    parameters: &Parameters,
+    claimed_output: &[bool],
+    bindings: &[Binding],
+    context: &[u8],
+) -> (Vec<usize>, Vec<usize>) {
     let mut transcript = Transcript::new(PROTOCOL);
+    transcript.absorb("context", context);
     transcript.absorb_u64("arity", u64::from(circuit.arity()));
     transcript.absorb_u64("and_gates", u64::from(circuit.and_gates()));
     transcript.absorb_u64("outputs", circuit.outputs().len() as u64);

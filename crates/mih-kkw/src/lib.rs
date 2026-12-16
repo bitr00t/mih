@@ -51,7 +51,9 @@ pub use preprocess::{
     check, corrected_product_share, party_wire_masks, reconstruct_masks, Layout, Masks,
     PartyShares, PreprocessError, Preprocessing,
 };
-pub use proof::{Binding, Proof, ProofError, ProofShape, SizeBreakdown, PROTOCOL};
+pub use proof::{
+    derive, derive_in_context, Binding, Proof, ProofError, ProofShape, SizeBreakdown, PROTOCOL,
+};
 pub use prove::{ProveError, Prover};
 pub use tree::{reconstruct, reconstruct_all_but_one, Opening, SeedTree, TreeError};
-pub use verify::{verify, VerifyError};
+pub use verify::{verify, verify_in_context, VerifyError};
