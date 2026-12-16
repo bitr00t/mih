@@ -60,6 +60,7 @@ pub mod encode;
 pub mod field;
 pub mod instance;
 pub mod mpc;
+pub mod params;
 pub mod poly;
 pub mod share;
 
@@ -67,5 +68,6 @@ pub use encode::{encode, identity_holds, Block, EncodeError, Encoded};
 pub use field::{Gf256, Gf256Ext, EXT_BETA, GF256_MODULUS};
 pub use instance::{generate, Instance, PublicKey, SdParams, SecretKey, SDITH_L1_GF256};
 pub use mpc::{Inputs, Triple};
+pub use params::{forgery_bits, minimal_repetitions, MpcParams};
 pub use poly::{Field, Poly};
 pub use share::{split_base, split_ext, Sharing};
