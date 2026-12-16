@@ -11,3 +11,4 @@ mih-circuit.workspace = true
 
 [dev-dependencies]
 mih-kkw.workspace = true
+mih-zkboo.workspace = true
