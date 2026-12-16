@@ -4,6 +4,7 @@ members = [
     "crates/mih-circuit",
     "crates/mih-core",
     "crates/mih-kkw",
+    "crates/mih-sig",
     "crates/mih-sym",
     "crates/mih-wall",
     "crates/mih-zkboo",
@@ -20,6 +21,7 @@ repository = "https://github.com/bitr00t/mih"
 mih-circuit = { path = "crates/mih-circuit" }
 mih-core = { path = "crates/mih-core" }
 mih-kkw = { path = "crates/mih-kkw" }
+mih-sig = { path = "crates/mih-sig" }
 mih-sym = { path = "crates/mih-sym" }
 sha2 = "0.10.8"
 rand_core = "0.6.4"
