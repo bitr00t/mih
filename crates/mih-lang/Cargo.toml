@@ -17,3 +17,4 @@ mih-kkw.workspace = true
 mih-sig.workspace = true
 mih-zkbpp.workspace = true
 sha2.workspace = true
+trybuild = "1.0.128"

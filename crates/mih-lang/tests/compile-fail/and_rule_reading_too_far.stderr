@@ -1,0 +1,22 @@
+error[E0277]: this value depends on a share that P0 may not read
+  --> tests/compile-fail/and_rule_reading_too_far.rs:26:10
+   |
+26 |     emit(xor(product, randomness));
+   |     ---- ^^^^^^^^^^^^^^^^^^^^^^^^ placing it in this view would reveal all three shares of a wire
+   |     |
+   |     required by a bound introduced by this call
+   |
+   = help: the trait `VisibleInViewOf<P0>` is not implemented for `Deps<Yes, Yes, Yes>`
+   = note: party i may read shares i and i+1, never i+2; see `mih_lang::leak`
+   = note: a verifier opening views i and i+1 must not thereby learn share i+2
+help: the trait `VisibleInViewOf<P0>` is implemented for `Deps<A, B, No>`
+  --> src/leak.rs
+   |
+   | impl<A: Flag, B: Flag> VisibleInViewOf<P0> for Deps<A, B, No> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Leakage<Deps<Yes, Yes, Yes>, Deps<Yes, Yes, No>>` to implement `HoldableBy<P0>`
+note: required by a bound in `emit`
+  --> src/rules.rs
+   |
+   | pub fn emit<P: Party, L: HoldableBy<P>>(value: Local<P, L>) -> bool {
+   |                          ^^^^^^^^^^^^^ required by this bound in `emit`
