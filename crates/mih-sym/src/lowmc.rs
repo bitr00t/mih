@@ -88,6 +88,26 @@ pub struct LowMcInstance {
 }
 
 impl LowMcInstance {
+    /// The key matrix for round `i`, index 0 being the whitening key.
+    ///
+    /// These three accessors exist so that a typed frontend can emit the same
+    /// circuit this module does. The matrices are public parameters of the
+    /// instance — every verifier regenerates them from the seed — so exposing
+    /// them read-only reveals nothing that was not already derivable.
+    pub fn key_matrix(&self, i: usize) -> &BitMatrix {
+        &self.key_matrices[i]
+    }
+
+    /// The linear layer for round `i`.
+    pub fn linear_layer(&self, i: usize) -> &BitMatrix {
+        &self.linear_layers[i]
+    }
+
+    /// The round constant for round `i`.
+    pub fn round_constant(&self, i: usize) -> &[bool] {
+        &self.round_constants[i]
+    }
+
     /// Derive an instance deterministically from a 32-byte seed.
     pub fn generate(params: LowMcParams, seed: [u8; 32]) -> Self {
         assert!(

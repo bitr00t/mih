@@ -38,7 +38,11 @@ pub const DIGEST_BITS: usize = 256;
 /// Largest message that fits in a single padded block.
 pub const MAX_ONE_BLOCK_MESSAGE: usize = 55;
 
-const IV: [u32; 8] = [
+/// The initial hash value, from the standard.
+///
+/// Public so that a typed frontend can build the same circuit; these are
+/// published constants and there was never a reason to hide them.
+pub const IV: [u32; 8] = [
     0x6a09_e667,
     0xbb67_ae85,
     0x3c6e_f372,
@@ -49,7 +53,8 @@ const IV: [u32; 8] = [
     0x5be0_cd19,
 ];
 
-const K: [u32; 64] = [
+/// The round constants, from the standard.
+pub const K: [u32; 64] = [
     0x428a_2f98,
     0x7137_4491,
     0xb5c0_fbcf,
