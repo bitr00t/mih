@@ -63,7 +63,9 @@ pub mod mpc;
 pub mod params;
 pub mod poly;
 pub mod proof;
+pub mod prove;
 pub mod share;
+pub mod verify;
 
 pub use encode::{encode, identity_holds, Block, EncodeError, Encoded};
 pub use field::{Gf256, Gf256Ext, EXT_BETA, GF256_MODULUS};
@@ -72,4 +74,6 @@ pub use mpc::{Inputs, Triple};
 pub use params::{forgery_bits, minimal_repetitions, MpcParams};
 pub use poly::{Field, Poly};
 pub use proof::{Params, Proof};
+pub use prove::prove;
 pub use share::{split_base, split_ext, Sharing};
+pub use verify::verify;
