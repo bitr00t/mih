@@ -277,6 +277,111 @@ collapse into a bare failure by a caller who disagrees. This would need
 revisiting for batch verification against secret data, which this phase does
 not have.
 
+## Phase 5
+
+### Rust's type system as the checker, not a parsed DSL
+
+The roadmap asks for `tests/compile-fail/` and for programs that "fail to
+compile". That names rustc. A parsed DSL with its own checker would satisfy the
+spirit and not the letter, and the letter is the better design here: a type error
+from the compiler the user is already running is one they cannot skip, and the
+tooling for asserting it exists.
+
+Marker traits rather than const assertions for the leakage rule, because
+unsatisfied trait bounds carry `#[diagnostic::on_unimplemented]` and const
+panics carry only a static string.
+
+### The leakage obligation is on emission, not construction
+
+A prover holds all three shares and all three tapes — `execute` runs all three
+parties in one pass — so an obligation of the form "party `i` may not compute
+from share `i + 2`" is false about the implementation and makes the prover
+untypable. The first draft put it on construction and had both problems, plus a
+hole: a value built in two steps escaped it.
+
+The obligation belongs on what enters a view, because a view is what is
+committed and possibly opened and therefore the only place leakage can occur.
+Construction is free, `emit` is the checked exit. `mih-lang/limits` is explicit
+that it is the only checked exit and not the only exit.
+
+### The AND rule is instantiated three times, not written generically
+
+Generic over the party, `ShareOf<P::Next>` is an opaque associated type and
+every intermediate union needs its own `where` clause — a dozen bounds
+restating what the rule already says. Three concrete instantiations from one
+macro body are also the stronger statement: each is type-checked with concrete
+types, so no generic bound can be satisfiable for one party and wrong for
+another.
+
+### Byte-identity is not preserved by algebraic equivalence
+
+The phase's central practical finding, and the reason its hardest requirement
+earns its place.
+
+`maj(a, b, c)` written as `((a^b) & (c^b)) ^ b` is correct and is a different
+circuit from `((a^c) & (b^c)) ^ c`. `ch`'s AND with its operands swapped is a
+different gate. Applying LowMC's round constant before the round key rather than
+after produces `Not` then `Xor` instead of `Xor` then `Not`, because the builder
+folds `xor(x, true)`. Each of these type-checks, evaluates correctly, and
+changes every proof the project has ever produced.
+
+Which is also why this frontend will not become an optimising one. There is
+nothing to optimise that would not invalidate the known-answer vectors, and the
+IR's folding set is Phase 0's, inherited rather than extended — Phase 0 chose it
+deliberately and said why: "Phase 5 needs an IR whose output is predictable."
+
+### A `const fn` logarithm
+
+`f64::log2` is not `const` and neither is any other transcendental in the
+standard library, so the compile-time budget needed its own: exponent from the
+bit pattern, mantissa normalised into `[1, 2)`, and the `atanh` series on
+`(m-1)/(m+1)`, which converges geometrically over that range. It agrees with the
+standard library to twelve digits, which is eleven more than a bound in bits
+needs.
+
+Float arithmetic in `const fn` is available; that is what makes this possible at
+all.
+
+### `require_soundness!` rather than `require::<Config<..>, ..>()`
+
+The generic function's check is an associated constant of a generic impl, so it
+is evaluated at monomorphisation — which is codegen. A metadata-only build never
+reaches it, which means `cargo check` passes an underparameterised
+configuration, and so does `trybuild`.
+
+The compile-fail suite is what found this. The macro expands to a concrete
+`const` item, and concrete const items are evaluated during type checking, so it
+fires everywhere. The generic form is kept for generic contexts with the
+limitation documented on it rather than removed, because it is still the right
+shape where the parameters are not literals.
+
+### `mih-lang/derive` depends on `mih-zkboo`, which is backwards
+
+The frontend should sit below the provers; the roadmap's own wording is
+"retarget the Phase 3 prover to consume DSL output". `derive` nonetheless
+imports `AFFINE_PARTY` from Phase 1.
+
+The alternative was declaring the convention a second time. Phase 1's own
+comment on that constant says what happens when two declarations drift apart: "a
+proof that fails to verify for no visible reason". One inverted dependency edge
+is cheaper, and it is one `usize`. The right fix is moving the convention into
+`mih-circuit`; that is a change to a crate five phases old for the sake of a
+constant and it is deferred rather than smuggled in.
+
+Only `derive` reaches for it. `wire` depends on the IR alone, so the part a
+prover would consume keeps the layering the roadmap describes.
+
+### Two conventions for bit order, kept apart rather than unified
+
+`Bits` indexes least-significant-bit first, which is the right default for a
+bundle. SHA-256's words are most-significant-bit first, which is how the
+standard is written. The word helpers in `mih-lang/programs` are therefore their
+own, and the clash is a test rather than a comment.
+
+Unifying them would mean either rewriting SHA-256 against the other convention —
+changing its gate order, and every proof — or changing `Bits` to a convention
+that is wrong for everything else.
+
 ## Housekeeping
 
 Decisions that belong to no phase.

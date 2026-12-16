@@ -9,7 +9,7 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phases 0 to 4 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+Phases 0 to 5 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
 plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
 actually delivered.
 
@@ -20,7 +20,7 @@ actually delivered.
 | 2     | ZKB++: Fiat-Shamir, size reduction                                                                     | done        |
 | 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | done        |
 | 4     | Picnic-style signature scheme                                                                          | done        |
-| 5     | Typed frontend: leakage types and a soundness budget                                                   | not started |
+| 5     | Typed frontend: leakage types and a soundness budget                                                   | done        |
 | 6     | A modern variant (VOLEitH / TCitH / SDitH), writeup                                                    | not started |
 
 ## What MPC-in-the-Head is
@@ -144,6 +144,47 @@ unfixed and is the reason none of this is safe to deploy. The EUF-CMA argument
 and the assumptions it inherits are in
 [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md).
 
+## The typed frontend
+
+Phases 0 to 4 build a working signature scheme whose safety rests on arguments
+written in doc comments and checked by a human reading them. Phase 5 turns two
+of those arguments into typing rules, so that code violating them does not
+compile.
+
+The first is Phase 1's, about the decomposition:
+
+> Party `i` reads the wire values of party `i + 1`, but never those of party
+> `i + 2`. So no party ever sees more than two shares of any wire.
+
+It is now three `impl` blocks, one per party, and a violation reports what it
+violated:
+
+```
+error[E0277]: this value depends on a share that P0 may not read
+   |     emit(combined);
+   |     ---- ^^^^^^^^ placing it in this view would reveal all three shares of a wire
+   = note: party i may read shares i and i+1, never i+2
+   = note: a verifier opening views i and i+1 must not thereby learn share i+2
+```
+
+The second is the soundness budget: a parameter set that cannot prove the level
+it is used at is a build error rather than a runtime panic. The KKW bound is
+evaluated during compilation, which needed a `const fn` logarithm, because no
+transcendental in the standard library is `const`.
+
+`tests/compile-fail/` holds eight programs that must not compile, each paired
+with the error it must produce. SHA-256 and LowMC go through the frontend and
+come out gate for gate identical to the hand-written circuits — and a signature
+built over the typed circuit reproduces the known-answer vectors frozen in Phase
+4, which cannot have been written to match a frontend that did not exist yet.
+
+**What this does not prove** is stated in full, with runnable demonstrations, in
+[`mih-lang/src/limits.rs`](crates/mih-lang/src/limits.rs). The short version:
+the obligation sits on one door and the building has windows, the type records
+which party's tape a value came from but not that the tape is random, and
+well-typed is not zero-knowledge. Being precise about that gap is part of what
+this phase is for.
+
 ## Layout
 
 ```
@@ -155,6 +196,7 @@ crates/mih-zkboo     ZKBoo: parameters, sharing, decomposition, prover, verifier
 crates/mih-zkbpp     ZKB++: pseudorandom shares, Fiat-Shamir, the compact proof
 crates/mih-kkw       KKW: N-party preprocessing, cut-and-choose, seed trees, parameter search
 crates/mih-sig       the signature scheme: keys, message binding, signing, verification, vectors
+crates/mih-lang      the typed frontend: leakage types, a compile-time soundness budget, the DSL
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is
@@ -167,6 +209,7 @@ structures, so it should stay free of everything else.
 cargo test                 # the full suite, including the differential tests
 cargo bench -p mih-wall    # prints the proof-size table above
 cargo bench -p mih-sig     # prints the signature table above
+cargo test -p mih-lang     # includes the compile-fail suite
 ```
 
 The first benchmark proves and verifies every construction in the table for both
