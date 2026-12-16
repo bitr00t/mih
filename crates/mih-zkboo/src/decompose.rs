@@ -512,7 +512,7 @@ mod tests {
 
         for bits in 0..8u32 {
             let input = vec![bits & 1 == 1, bits >> 1 & 1 == 1, bits >> 2 & 1 == 1];
-            assert_reconstructs(&circuit, &input, bits as u8 + 1);
+            assert_reconstructs(&circuit, &input, (bits as u8).wrapping_add(1));
         }
     }
 

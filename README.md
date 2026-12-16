@@ -206,11 +206,21 @@ structures, so it should stay free of everything else.
 ## Building
 
 ```sh
-cargo test                 # the full suite, including the differential tests
+cargo test --release       # the full suite, including the differential tests
+cargo test                 # the same suite with overflow checks on
 cargo bench -p mih-wall    # prints the proof-size table above
 cargo bench -p mih-sig     # prints the signature table above
 cargo test -p mih-lang     # includes the compile-fail suite
 ```
+
+**Run it both ways.** Release takes about half a minute and debug about five,
+because the proof systems are arithmetic in a loop. The difference is not only
+speed: release builds have overflow checks off by default, and for the first
+five phases every test run in this project used `--release`, so a `u8` addition
+in a test helper wrapped silently from Phase 3 until a debug run found it. One
+bug, in a test rather than in the library, but the class had been invisible by
+construction. Debug is the run that checks arithmetic; release is the run that
+finishes.
 
 The first benchmark proves and verifies every construction in the table for both
 circuits, which takes about a minute, most of it KKW's cut-and-choose. The

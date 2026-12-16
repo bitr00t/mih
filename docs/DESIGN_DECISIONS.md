@@ -417,6 +417,25 @@ Unifying them would mean either rewriting SHA-256 against the other convention �
 changing its gate order, and every proof — or changing `Bits` to a convention
 that is wrong for everything else.
 
+### The suite is run in both profiles
+
+Release builds have overflow checks off by default. For five phases every test
+run in this project used `--release`, for the obvious reason that the proof
+systems are arithmetic in a loop and debug is ten times slower. The consequence
+was that a whole class of bug could not be seen: a `u8` seed computed as
+`parties as u8 + byte` in a Phase 3 test helper overflowed at 16 parties and
+byte `0xff`, wrapped silently, and the test passed for three phases.
+
+It was one bug and it was in a test rather than in the library, which is the
+best case. The point is that it was invisible by construction rather than by
+luck, and four other sites in the test code derive a seed the same way — all
+currently safe, all one larger parameter away from not being.
+
+So the seed arithmetic is `wrapping_add` where it takes a parameter, which is
+honest about a seed not needing to be injective, and the README asks for both
+profiles with the reason attached. Debug is the run that checks arithmetic;
+release is the run that finishes.
+
 ## Housekeeping
 
 Decisions that belong to no phase.

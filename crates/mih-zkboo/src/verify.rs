@@ -251,7 +251,7 @@ mod tests {
                     &circuit,
                     parameters,
                     &witness,
-                    bits as u8 + 1,
+                    (bits as u8).wrapping_add(1),
                     &vec![challenge; 14],
                 );
                 verify(&circuit, parameters, &output, &proof).unwrap();
