@@ -355,6 +355,41 @@ fires everywhere. The generic form is kept for generic contexts with the
 limitation documented on it rather than removed, because it is still the right
 shape where the parameters are not literals.
 
+### Only what the project can phrase gets a snapshot test
+
+The compile-fail suite asserts full `stderr`, which is a bet on the wording
+staying put. For the leakage cases the wording is this crate's, through
+`#[diagnostic::on_unimplemented]`; for the budget cases it is this crate's panic
+string. Those are safe bets.
+
+The program brand is not. It is an invariant lifetime, so a violation is an
+`E0521` worded by rustc, and two toolchains word it differently — "`p` is a
+reference that is only valid in the closure body" against "`p` is only valid in
+the closure body". The case was in the suite and failed on the second machine it
+ran on. It was removed rather than regenerated: regenerating would have pinned it
+to whichever toolchain ran last, and a project that sits idle for months would
+lose that bet again without learning anything.
+
+The brand is still enforced and still tested, positively, in `mih-lang/wire`,
+and `mih-lang/limits` records the gap. `mismatched_widths` is kept despite also
+being a rustc error, because the content of an `E0308` is the type names and
+those are this crate's.
+
+The general rule this leaves: a check enforced through a trait bound or a const
+panic can be asserted by its message; a check enforced through the borrow checker
+can only be asserted by its existence.
+
+### The workspace dependency entry for a leaf crate is unused
+
+`mih-lang` is the first crate here that nothing depends on, so a
+`[workspace.dependencies]` entry for it has no `workspace = true` to serve and
+cargo warns about it. The entry was there out of symmetry with the other crates
+and is removed; the workspace *member* entry is what matters.
+
+Worth noting because the warning is newer than the toolchain this was written
+against and did not appear locally, which is the same shape of problem as the
+snapshot above: a check that only one of two machines performs.
+
 ### `mih-lang/derive` depends on `mih-zkboo`, which is backwards
 
 The frontend should sit below the provers; the roadmap's own wording is

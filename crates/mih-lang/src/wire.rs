@@ -451,6 +451,43 @@ mod tests {
     }
 
     #[test]
+    fn the_brand_keeps_one_programs_wires_inside_it() {
+        // The positive half of the brand, and the only half this crate tests.
+        //
+        // The violation — a wire escaping its closure and entering another
+        // program's gate — is a borrow-check error, because the brand is an
+        // invariant lifetime. Its text belongs to rustc, which renders it
+        // differently between toolchains, so it is not in the compile-fail
+        // suite; `tests/compile_fail.rs` says why at length.
+        //
+        // What can be stated here is that within one program the brand costs
+        // nothing: every wire a program hands out is usable in that program's
+        // gates, and the closure is where the brand begins and ends.
+        let circuit = program(|p| {
+            let a = p.input();
+            let b = p.input();
+            let first = p.and(a, b);
+            // A wire from a bundle and a loose wire are the same brand.
+            let bits: Bits<2> = p.input_bits();
+            let second = p.and(first, bits.bit(0));
+            let third = p.xor(second, bits.bit(1));
+            p.output(third);
+        });
+        assert_eq!(circuit.arity(), 4);
+        assert_eq!(circuit.and_gates(), 2);
+
+        // And two programs built one after another are independent: the second
+        // starts its wire numbering from zero, which is what makes a stray wire
+        // from the first one dangerous rather than merely wrong.
+        let other = program(|p| {
+            let a = p.input();
+            p.output(a);
+        });
+        assert_eq!(other.arity(), 1);
+        assert_eq!(other.gates().len(), 1);
+    }
+
+    #[test]
     fn fan_out_is_free_and_a_wire_is_copy() {
         // Using a wire twice is how circuits work and must cost nothing. The
         // test is here so that making `Wire` move-only, or adding a linearity

@@ -26,8 +26,9 @@
 //! width.** Mixing programs would produce a circuit referencing another
 //! circuit's indices; mixing widths would truncate silently.
 //!
-//! Each of these corresponds to a file in `tests/compile-fail/`, which is how
-//! the claims are checked rather than asserted.
+//! The first two correspond to files in `tests/compile-fail/`, which is how
+//! those claims are checked rather than asserted. The third does not, and that
+//! is gap 7 below.
 //!
 //! # What it does not prove
 //!
@@ -72,7 +73,18 @@
 //! not demonstrably in the binary. A well-typed decomposition compiled into a
 //! binary that leaks through timing is well-typed and leaking.
 //!
-//! **7. That the escape hatches are unused.** [`crate::wire::Program::raw`]
+//! **7. That the brand's violation is caught with a message anyone can rely
+//! on.** The brand is an invariant lifetime, so a violation is a borrow-check
+//! error whose text is rustc's, and rustc words it differently between
+//! toolchains. The check itself is sound — the wire does not cross — but the
+//! claim cannot be snapshotted, so unlike the other two it has no case in
+//! `tests/compile-fail/`. It is tested positively in [`crate::wire`] instead.
+//!
+//! This is a limit of the approach rather than of the brand: anything enforced
+//! through the borrow checker is enforced in rustc's words, and only what goes
+//! through a trait bound or a const panic can be phrased by this crate.
+//!
+//! **8. That the escape hatches are unused.** [`crate::wire::Program::raw`]
 //! reaches the untyped builder and is outside both the brand and the width
 //! checking. It is there because a frontend with no way out is a frontend
 //! people avoid by not using it, and because the hand-written circuits were
@@ -154,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn gap_seven_the_escape_hatch_leaves_the_typed_layer() {
+    fn gap_eight_the_escape_hatch_leaves_the_typed_layer() {
         // `raw` hands back the untyped builder. Anything built through it has
         // no brand and no width, which is the cost of having a way out.
         let circuit = program(|p| {

@@ -172,7 +172,7 @@ it is used at is a build error rather than a runtime panic. The KKW bound is
 evaluated during compilation, which needed a `const fn` logarithm, because no
 transcendental in the standard library is `const`.
 
-`tests/compile-fail/` holds eight programs that must not compile, each paired
+`tests/compile-fail/` holds seven programs that must not compile, each paired
 with the error it must produce. SHA-256 and LowMC go through the frontend and
 come out gate for gate identical to the hand-written circuits — and a signature
 built over the typed circuit reproduces the known-answer vectors frozen in Phase

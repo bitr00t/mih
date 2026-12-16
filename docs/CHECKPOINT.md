@@ -732,10 +732,10 @@ measurement that showed nothing would have been read as evidence of safety.
 - `mih-lang/programs`: SHA-256 and LowMC through the frontend.
 - `mih-lang/identity`: byte-identity carried out to proofs and a signature.
 - `mih-lang/limits`: what the type system proves and what it does not.
-- `tests/compile-fail/`: eight programs that must not compile, each paired with
+- `tests/compile-fail/`: seven programs that must not compile, each paired with
   the error it must produce.
 
-56 tests in `mih-lang`, 436 across the workspace, plus the compile-fail suite.
+57 tests in `mih-lang`, 444 across the workspace, plus the compile-fail suite.
 
 ### Verified
 
@@ -780,6 +780,20 @@ first, which is how the standard is written. Using the generic helper would have
 built a circuit that compiles, evaluates, and rotates in the wrong direction.
 The word helpers are their own for that reason and the convention clash is a
 test.
+
+**A snapshot of rustc's prose is not a test.** The suite had an eighth case,
+for the program brand, and it failed on a second machine immediately: one
+toolchain renders the borrow-check note as "`p` is a reference that is only
+valid in the closure body" and another as "`p` is only valid in the closure
+body". Same error, same line, same reason.
+
+The brand is an invariant lifetime, so there is no `on_unimplemented` hook and
+no way for this crate to phrase the message. The case was removed, the brand is
+tested positively in `wire`, and `limits` records it as a gap. The distinction
+that matters is which checks the project can speak for: the four leakage cases
+carry this crate's own text, the two budget cases carry its panic string, and
+the width case's content is its own type names. Those are snapshot-stable in a
+way a borrow-check error is not.
 
 **The budget's obligation does not fire under `cargo check`.** The
 compile-fail suite found this, not reasoning about it. `Proves::CHECK` is an

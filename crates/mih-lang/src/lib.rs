@@ -50,7 +50,7 @@
 //!    produces a `Circuit` and what was left to build was the decomposition.
 //! 6. `programs` - SHA-256 and LowMC through the frontend.
 //! 7. `identity` - byte-identity against the hand-written path.
-//! 8. `tests/compile-fail/` - the suite of rules that must not compile.
+//! 8. `tests/compile-fail/` - the programs that must not compile.
 //! 9. `limits` - what the type system proves and what it does not.
 
 pub mod budget;
