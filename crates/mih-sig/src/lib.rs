@@ -35,7 +35,15 @@
 pub mod binding;
 pub mod keys;
 pub mod params;
+pub mod sign;
+pub mod signature;
+#[cfg(test)]
+pub(crate) mod testing;
+pub mod verify;
 
 pub use binding::{context, Context, Salt, BINDING, SALT_LEN};
 pub use keys::{KeyError, KeyPair, PublicKey, SecretKey};
 pub use params::{curve, for_level, Level, SignatureParams};
+pub use sign::{Scheme, SignError};
+pub use signature::{Signature, SignatureError, SignatureSize};
+pub use verify::VerifyError;
