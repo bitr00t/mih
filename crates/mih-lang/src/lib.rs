@@ -53,8 +53,10 @@
 //! 8. `tests/compile-fail/` - the suite of rules that must not compile.
 //! 9. `limits` - what the type system proves and what it does not.
 
+pub mod budget;
 pub mod leak;
 
+pub use budget::{require, Budget, Config, Proves};
 pub use leak::{
     hold, visible, Deps, Flag, ForbiddenShare, HoldableBy, Leakage, NextShare, No, OwnAndNext,
     OwnShare, Party, Public, Union, UnionWith, VisibleInViewOf, Yes, P0, P1, P2,

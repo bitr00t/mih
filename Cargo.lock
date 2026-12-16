@@ -97,6 +97,7 @@ name = "mih-lang"
 version = "0.1.0"
 dependencies = [
  "mih-circuit",
+ "mih-kkw",
 ]
 
 [[package]]
