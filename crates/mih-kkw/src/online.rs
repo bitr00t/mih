@@ -481,7 +481,13 @@ mod tests {
         for parties in [2usize, 3, 4, 16] {
             for byte in [0u8, 1, 0x5a, 0xff] {
                 let w = witness(byte);
-                let s = setup(&c, parties, &w, parties as u8 + byte);
+                // wrapping_add, because this is a seed and nothing depends
+                // on it being injective. Plain `+` overflowed at 16 parties
+                // and byte 0xff, which release builds wrapped silently for
+                // three phases: overflow checks are off there, and every test
+                // run in this project had used --release.
+                let seed = (parties as u8).wrapping_add(byte);
+                let s = setup(&c, parties, &w, seed);
                 let masks = reconstruct_masks(&c, &s.shares);
 
                 // A plain evaluation, wire by wire, to compare against.

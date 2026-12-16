@@ -332,7 +332,7 @@ mod tests {
             let w = witness(0x42);
             let y = c.evaluate(&w).unwrap();
             let proof = Prover::new(&c, p)
-                .prove(&w, &mut prg(parties as u8 + 20))
+                .prove(&w, &mut prg((parties as u8).wrapping_add(20)))
                 .unwrap();
             verify(&c, p, &y, &proof).unwrap_or_else(|e| panic!("N={parties}: {e}"));
         }

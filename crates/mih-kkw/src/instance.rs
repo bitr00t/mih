@@ -634,7 +634,7 @@ mod tests {
             for sealed in 0..parties {
                 let w = witness(0x5a);
                 let (inst, built, output, online_commitment) =
-                    make_online(&c, parties, 7, sealed, &w, parties as u8 + 60);
+                    make_online(&c, parties, 7, sealed, &w, (parties as u8).wrapping_add(60));
                 let rebuilt = rebuild(&c, parties, 7, sealed, &inst).unwrap();
                 assert_eq!(
                     rebuilt.commitment, built.commitment,
