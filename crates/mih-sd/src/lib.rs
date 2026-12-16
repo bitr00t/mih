@@ -57,5 +57,7 @@
 //! 10. `sizes` - what the proof costs, next to what everyone else's costs.
 
 pub mod field;
+pub mod poly;
 
 pub use field::{Gf256, Gf256Ext, EXT_BETA, GF256_MODULUS};
+pub use poly::{Field, Poly};
