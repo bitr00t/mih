@@ -1,7 +1,7 @@
 # mih
 
-From-scratch MPC-in-the-Head zero-knowledge proofs in Rust: ZKBoo, ZKB++ and KKW,
-plus a typed frontend where a leaky decomposition does not compile.
+From-scratch MPC-in-the-Head zero-knowledge proofs in Rust: ZKBoo, ZKB++, KKW and
+SDitH, plus a typed frontend where a leaky decomposition doesn't compile.
 
 > **This is a learning implementation.** It is not audited, not constant-time
 > outside the few places that say so, and not interoperable with any deployed
@@ -9,9 +9,9 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phases 0 to 5 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
-plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
-actually delivered.
+All seven phases are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+plan, [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each phase actually
+delivered, and [`docs/BLOG.md`](docs/BLOG.md) for the writeup.
 
 | Phase | Contents                                                                                               | State       |
 | ----- | ------------------------------------------------------------------------------------------------------ | ----------- |
@@ -21,7 +21,7 @@ actually delivered.
 | 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | done        |
 | 4     | Picnic-style signature scheme                                                                          | done        |
 | 5     | Typed frontend: leakage types and a soundness budget                                                   | done        |
-| 6     | A modern variant (VOLEitH / TCitH / SDitH), writeup                                                    | not started |
+| 6     | SDitH: syndrome decoding, the polynomial reduction, a 5-round protocol, writeup                         | done        |
 
 ## What MPC-in-the-Head is
 
@@ -34,10 +34,12 @@ the privacy of the underlying protocol, since the opened views are simulatable
 without the witness.
 
 The paradigm is from Ishai, Kushilevitz, Ostrovsky and Sahai (2007). It became
-practical with ZKBoo in 2016, and it is now one of the main routes to
-post-quantum signatures: of the nine schemes NIST advanced to round 3 of its
-Additional Digital Signatures process in May 2026, three (FAEST, MQOM, SDitH)
-are built this way.
+practical with ZKBoo in 2016, and it's now one of the main routes to
+post-quantum signatures. NIST advanced nine schemes to round 3 of its Additional
+Digital Signatures process on 14 May 2026, and three of them (FAEST, MQOM,
+SDitH) are built this way. Eight remain: the HAWK team withdrew their
+lattice-based scheme on 29 July 2026, the day after a key-recovery attack cut
+HAWK-256's estimated work factor from 2^64 to 2^38.
 
 ## The Phase 0 baseline
 
@@ -71,8 +73,8 @@ baseline. That is the only saving ZKBoo makes on its own.
 
 **ZKB++ halves it again.** Everything else in a view is either recomputable or
 derivable from a seed the verifier already has, so a SHA-256 proof comes to
-644 KB. At that point 95% of the proof is one thing — the AND outputs of a
-single opened view — and no further trimming has anywhere to go.
+644 KB. At that point 95% of the proof is one thing, the AND outputs of a single
+opened view, and no further trimming has anywhere to go.
 
 **The factor of 219 is the real enemy.** A single run of the naive protocol
 catches a cheating prover with probability only 1/3, so soundness is bought by
@@ -139,8 +141,8 @@ That is a circuit-evaluator problem and this phase does not fix it.
 
 What this phase does not have is written down rather than implied.
 [`mih-sig/src/timing.rs`](crates/mih-sig/src/timing.rs) is a constant-time
-review in seven numbered findings, the first of which — nothing is wiped — is
-unfixed and is the reason none of this is safe to deploy. The EUF-CMA argument
+review in seven numbered findings. The first of them, that nothing gets wiped,
+is unfixed, and it's the reason none of this is safe to deploy. The EUF-CMA argument
 and the assumptions it inherits are in
 [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md).
 
@@ -174,9 +176,9 @@ transcendental in the standard library is `const`.
 
 `tests/compile-fail/` holds seven programs that must not compile, each paired
 with the error it must produce. SHA-256 and LowMC go through the frontend and
-come out gate for gate identical to the hand-written circuits — and a signature
-built over the typed circuit reproduces the known-answer vectors frozen in Phase
-4, which cannot have been written to match a frontend that did not exist yet.
+come out gate for gate identical to the hand-written circuits. A signature built
+over the typed circuit also reproduces the known-answer vectors frozen in Phase
+4, and those can't have been written to match a frontend that didn't exist yet.
 
 **What this does not prove** is stated in full, with runnable demonstrations, in
 [`mih-lang/src/limits.rs`](crates/mih-lang/src/limits.rs). The short version:
@@ -184,6 +186,75 @@ the obligation sits on one door and the building has windows, the type records
 which party's tape a value came from but not that the tape is random, and
 well-typed is not zero-knowledge. Being precise about that gap is part of what
 this phase is for.
+
+## Leaving the circuit behind
+
+Phases 0 to 5 all prove the same shape of statement: I know a witness this
+circuit maps to this output. Three phases of size reduction changed the
+multiplier in front of the AND count and never touched the AND count itself.
+Phase 6 changes the statement instead.
+
+The problem is syndrome decoding. Given a matrix `H` over GF(256) and a syndrome
+`y`, prove you know a vector `x` with `H·x = y` and at most `w` non-zero entries.
+Take `H` in standard form `[H' | I]` and the linear constraint costs nothing at
+all: write `x` as a free part `x_A` and a determined part `x_B = y - H'·x_A`, and
+every `x_A` you can think of satisfies it. Only the weight bound is left to
+prove.
+
+That bound becomes one polynomial identity. Interpolate the witness as `S`, let
+`F` vanish on all `m` evaluation points, let `Q` be monic of degree `w` with
+roots at the non-zero positions, and set `P = S·Q/F`. Then:
+
+```
+S · Q = P · F
+```
+
+If that holds and `deg Q = w`, then at each evaluation point either `Q` vanishes
+or `x` does. `Q` has at most `w` roots, so at most `w` entries are non-zero. The
+whole weight bound sits in a degree count.
+
+The protocol checks the identity at three random points of GF(2^32) rather than
+multiplying the polynomials out, because evaluation is linear and multiplication
+isn't. A Beaver triple handles the one product, with a mask that turned out to
+matter more than it looked: without it a prover can arrange for the error to be a
+non-zero constant and cancel it at every point with a single false triple. One
+escape, unlimited repetitions, no soundness at all. Writing the analysis is what
+found that.
+
+Sizes, with this project's figures computed and everyone else's quoted:
+
+```
+scheme                        signature     public key
+SDitH v2.0 L1 short               3,705             70
+FAEST-128s                        5,006             32
+SDitH-L1-gf256 (hypercube)        8,260            120
+mih-sd (Phase 6)                 11,201            136
+Picnic3-L1                       12,500             34
+mih-sig (Phase 4)                25,443             25
+```
+
+Half the size of Phase 4, at the same security level, and the reason isn't a
+better proof system. It's a better statement. The 36% gap to the published SDitH
+figure is the price of running a flat 256-party protocol where the specification
+runs a hypercube, which buys the same soundness from `log2(N)` simulated parties.
+That gap is reported rather than buried.
+
+Two results worth singling out. The repetition count is 17 rather than the 16 you
+get from `lambda / log2(N)`, because a 5-round protocol lets a Fiat-Shamir forger
+attack the two challenges separately: grinding one repetition's MPC check costs
+2^67, which is cheaper than the eight bits of party-guessing it saves, so 16
+repetitions reach exactly 120 bits and not 128. And the `1/N` is measured rather
+than asserted. A prover with a corrupted `Q` that parks the discrepancy on one
+party's broadcast gets through exactly when the challenge seals that party, which
+`mih-sd/src/verify.rs` checks over several hundred trials.
+
+**What this isn't.** The construction here is version 1 of the specification. Its
+own authors superseded it: v1.1 raised the parameters after an analysis put the
+real information-set-decoding cost near 134.6 bits instead of 143, and v2.0
+restructured the scheme into a general polynomial-constraint framework at under
+half the size. Version 1 is implemented because its reduction is the instructive
+one, not because it's current. The hardness of the syndrome decoding instance is
+inherited and not modelled here at all.
 
 ## Layout
 
@@ -197,6 +268,7 @@ crates/mih-zkbpp     ZKB++: pseudorandom shares, Fiat-Shamir, the compact proof
 crates/mih-kkw       KKW: N-party preprocessing, cut-and-choose, seed trees, parameter search
 crates/mih-sig       the signature scheme: keys, message binding, signing, verification, vectors
 crates/mih-lang      the typed frontend: leakage types, a compile-time soundness budget, the DSL
+crates/mih-sd        SDitH: GF(256) and GF(2^32), polynomials, the syndrome decoding instance, the 5-round protocol
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is
@@ -211,6 +283,7 @@ cargo test                 # the same suite with overflow checks on
 cargo bench -p mih-wall    # prints the proof-size table above
 cargo bench -p mih-sig     # prints the signature table above
 cargo test -p mih-lang     # includes the compile-fail suite
+cargo test -p mih-sd       # includes the full-size Category 1 proof
 ```
 
 **Run it both ways.** Release takes about half a minute and debug about five,
@@ -225,6 +298,12 @@ finishes.
 The first benchmark proves and verifies every construction in the table for both
 circuits, which takes about a minute, most of it KKW's cut-and-choose. The
 second signs and verifies at four party counts, which takes about half of one.
+
+`mih-sd` follows the same split. Its unit tests run on a 20-entry instance
+because they run a few hundred times, and `tests/category_one.rs` proves and
+verifies once at the published `m = 230, k = 126, w = 79` with 256 parties. That
+takes about 0.8 seconds a side in release and twelve in debug, the difference
+being a carry-less base field multiply rather than a table.
 
 The test suite signs at the real parameters in one place, the known-answer
 vectors, and runs everything else over a deliberately weak two-round LowMC of
@@ -255,6 +334,11 @@ justification of each dependency.
 - Chase et al., *Post-Quantum Zero-Knowledge and Signatures from Symmetric-Key Primitives*, CCS 2017
 - Katz, Kolesnikov, Wang, *Improved Non-Interactive Zero Knowledge with Applications to Post-Quantum Signatures*, CCS 2018
 - Albrecht, Rechberger, Schneider, Tiessen, Zohner, *Ciphers for MPC and FHE*, EUROCRYPT 2015 (LowMC)
+- Kales, Zaverucha, *An Attack on Some Signature Schemes Constructed From Five-Pass Identification Schemes*, CANS 2020
+- Baum, Nof, *Concretely Efficient Zero-Knowledge Arguments for Arithmetic Circuits and Their Application to Lattice-Based Cryptography*, PKC 2020
+- Feneuil, Joux, Rivain, *Shared Permutation for Syndrome Decoding: New Zero-Knowledge Protocol and Code-Based Signature*, Designs, Codes and Cryptography 2022
+- Aguilar-Melchor, Gama, Howe, Hülsing, Joseph, Yue, *The Return of the SDitH*, EUROCRYPT 2023
+- *The Syndrome Decoding in the Head (SD-in-the-Head) Signature Scheme*, NIST Additional Digital Signatures submission
 
 ## License
 

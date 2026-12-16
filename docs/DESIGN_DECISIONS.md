@@ -21,13 +21,13 @@ from a library would hollow the project out.
 
 Each dependency, justified:
 
-- `sha2` — SHA-256 for the transcript and the commitment scheme, and the
+- `sha2`: SHA-256 for the transcript and the commitment scheme, and the
   reference oracle for the SHA-256 circuit. Having an independent implementation
   to differentially test against is strictly better than self-consistency.
-- `rand_chacha` — deterministic, reproducible seed expansion. Randomness tapes
+- `rand_chacha`: deterministic, reproducible seed expansion. Randomness tapes
   must be identical for prover and verifier from the same seed, on any machine.
-- `rand_core` — the trait both of the above agree on.
-- `subtle` — constant-time equality for commitment comparison.
+- `rand_core`: the trait both of the above agree on.
+- `subtle`: constant-time equality for commitment comparison.
 
 Not taken: any MPCitH, ZK or signature library, not even for comparison inside
 the code. Comparisons against published figures happen in prose, in the
@@ -85,7 +85,7 @@ exists means changing the format.
 ### A strict, hand-written encoder rather than serde
 
 Proofs get hashed, so the encoding must be canonical: one value, one byte string.
-A derived encoding hides exactly the decisions that matter — field order, length
+A derived encoding hides exactly the decisions that matter: field order, length
 framing, how a bit string's padding is handled. The decoder therefore rejects
 trailing bytes, oversized length prefixes, and non-zero padding bits in bit
 strings, since each of those would give a second encoding of the same proof and
@@ -161,7 +161,7 @@ signature on a message it did not query.
 **The argument.** Suppose an adversary produces one. Its signature is a KKW
 proof whose challenge was drawn over a context binding this level, this public
 key, a salt and a message. The message is one the oracle never signed, so the
-context is one no honest proof was ever produced under — the oracle's contexts
+context is one no honest proof was ever produced under, since the oracle's contexts
 all bind messages that were queried, and the binding transcript separates its
 fields by label and length, so a context cannot be read as another context with
 a different message. Two routes remain.
@@ -216,7 +216,7 @@ It could have been their concatenation. It is not, because concatenation admits
 `"ab" || "c" == "a" || "bc"`, and a signature over one message would be a
 signature over another. The transcript's framing is what prevents it and
 `mih-sig::binding` tests the property directly rather than trusting the
-framing — the test was written because the framing is easy to assume and the
+framing. The test exists because the framing is easy to assume and the
 consequence of it being wrong is total.
 
 The digest is also a fixed 32 bytes however long the message is, which keeps
@@ -270,8 +270,8 @@ bytes in each of two directions at once.
 
 Signature verifiers conventionally return a single bit, on the grounds that
 telling an attacker why a forgery failed hands them an oracle. `mih-sig::verify`
-returns a reason. Everything verification touches is public — public key,
-message, signature, parameters — and the verifier holds no secret, so there is
+returns a reason. Everything verification touches is public (public key,
+message, signature, parameters) and the verifier holds no secret, so there is
 nothing for the oracle to extract. The variants are also kept small enough to
 collapse into a bare failure by a caller who disagrees. This would need
 revisiting for batch verification against secret data, which this phase does
@@ -293,8 +293,8 @@ panics carry only a static string.
 
 ### The leakage obligation is on emission, not construction
 
-A prover holds all three shares and all three tapes — `execute` runs all three
-parties in one pass — so an obligation of the form "party `i` may not compute
+A prover holds all three shares and all three tapes, since `execute` runs all
+three parties in one pass, so an obligation of the form "party `i` may not compute
 from share `i + 2`" is false about the implementation and makes the prover
 untypable. The first draft put it on construction and had both problems, plus a
 hole: a value built in two steps escaped it.
@@ -307,7 +307,7 @@ that it is the only checked exit and not the only exit.
 ### The AND rule is instantiated three times, not written generically
 
 Generic over the party, `ShareOf<P::Next>` is an opaque associated type and
-every intermediate union needs its own `where` clause — a dozen bounds
+every intermediate union needs its own `where` clause, which means a dozen bounds
 restating what the rule already says. Three concrete instantiations from one
 macro body are also the stronger statement: each is type-checked with concrete
 types, so no generic bound can be satisfiable for one party and wrong for
@@ -327,7 +327,7 @@ changes every proof the project has ever produced.
 
 Which is also why this frontend will not become an optimising one. There is
 nothing to optimise that would not invalidate the known-answer vectors, and the
-IR's folding set is Phase 0's, inherited rather than extended — Phase 0 chose it
+IR's folding set is Phase 0's, inherited rather than extended. Phase 0 chose it
 deliberately and said why: "Phase 5 needs an IR whose output is predictable."
 
 ### A `const fn` logarithm
@@ -345,7 +345,7 @@ all.
 ### `require_soundness!` rather than `require::<Config<..>, ..>()`
 
 The generic function's check is an associated constant of a generic impl, so it
-is evaluated at monomorphisation — which is codegen. A metadata-only build never
+is evaluated at monomorphisation, which is codegen. A metadata-only build never
 reaches it, which means `cargo check` passes an underparameterised
 configuration, and so does `trybuild`.
 
@@ -363,7 +363,7 @@ staying put. For the leakage cases the wording is this crate's, through
 string. Those are safe bets.
 
 The program brand is not. It is an invariant lifetime, so a violation is an
-`E0521` worded by rustc, and two toolchains word it differently — "`p` is a
+`E0521` worded by rustc, and two toolchains word it differently: "`p` is a
 reference that is only valid in the closure body" against "`p` is only valid in
 the closure body". The case was in the suite and failed on the second machine it
 ran on. It was removed rather than regenerated: regenerating would have pinned it
@@ -413,8 +413,8 @@ bundle. SHA-256's words are most-significant-bit first, which is how the
 standard is written. The word helpers in `mih-lang/programs` are therefore their
 own, and the clash is a test rather than a comment.
 
-Unifying them would mean either rewriting SHA-256 against the other convention —
-changing its gate order, and every proof — or changing `Bits` to a convention
+Unifying them would mean either rewriting SHA-256 against the other convention,
+changing its gate order and every proof with it, or changing `Bits` to a convention
 that is wrong for everything else.
 
 ### The suite is run in both profiles
@@ -428,13 +428,101 @@ byte `0xff`, wrapped silently, and the test passed for three phases.
 
 It was one bug and it was in a test rather than in the library, which is the
 best case. The point is that it was invisible by construction rather than by
-luck, and four other sites in the test code derive a seed the same way — all
+luck, and four other sites in the test code derive a seed the same way, all
 currently safe, all one larger parameter away from not being.
 
 So the seed arithmetic is `wrapping_add` where it takes a parameter, which is
 honest about a seed not needing to be injective, and the README asks for both
 profiles with the reason attached. Debug is the run that checks arithmetic;
 release is the run that finishes.
+
+## Phase 6
+
+### Version 1 of the specification, not version 2
+
+SDitH v2.0 restructured the scheme into a general polynomial-constraint framework
+and got under half the size. It's the current design and this crate doesn't
+implement it.
+
+The reason is that v1's reduction is the thing worth learning. A weight bound
+becomes `S·Q = P·F` and a degree count, and you can hold the whole argument in
+your head: if the identity holds and `deg Q = w`, then at each evaluation point
+either `Q` vanishes or the witness entry does, `Q` has at most `w` roots, done.
+v2.0's framing is more general and the generality is the point of it, which makes
+it the worse thing to implement first.
+
+What this costs in honesty is recorded in `sizes`: v2.0 at Category 1 short is
+3,705 bytes against the 8,260 of the v1 hypercube and the 11,201 here.
+
+### A flat N-party protocol, not the hypercube
+
+The specification simulates `N = 256` parties using a hypercube, which gets the
+same soundness out of `log2(N)` simulated executions. This runs all 256.
+
+The hypercube is an optimisation of the simulation, not of the argument, and
+implementing it would have obscured the argument. The cost is 36% over the
+published size and it's printed in the size table rather than left out of it.
+Phase 3 made the opposite mistake once, carrying a modelled figure in the
+documentation that read like a measurement, which is why every number in `sizes`
+is either computed here or carries its source.
+
+### `d = 1` only, and a refusal rather than a wrong proof
+
+The d-split variant distributes the weight regularly over `d` blocks, which needs
+one polynomial triple per block per point. The proof structure here carries one.
+Category 1 uses `d = 1`, so the gap costs nothing at these parameters, and
+`prove` returns `Unsupported` for `d > 1` rather than producing a proof that
+doesn't mean what it says. `encode` handles general `d` and is tested at `d = 2`,
+so the missing part is the protocol rather than the reduction.
+
+### The mask on the multiplication check
+
+The first version of `mpc` computed `alpha = S(r) + a` with no mask, and it was
+unsound. A prover can arrange for the error polynomial `E = P·F - S·Q` to be a
+non-zero constant, because `E(gamma_i) = -x_i·Q(gamma_i)` at every evaluation
+point and nothing forces those values to differ. Then a single false triple with
+`delta = a·b - c` set to that constant cancels it at every point in the field.
+One escape, unlimited repetitions, no soundness.
+
+With `epsilon` drawn after the commitment, the prover has to guess it, which is
+`1/|K|`. Writing the soundness analysis in `params` is what found this, after
+`mpc` had already been written and tested. The lesson is cheap to state and was
+expensive to learn: a module that computes the right thing on honest input isn't
+finished until somebody has tried to write down why a dishonest input fails.
+
+### Only the second challenge is transmitted
+
+Phases 2 and 3 transmit the whole Fiat-Shamir challenge and check it by
+recomputation, because the verifier can't rebuild without the challenge and can't
+compute the challenge without rebuilding. Here that circle is smaller. The first
+challenge hashes the salt, the statement and the `N` party commitments, and the
+verifier can assemble those as soon as it knows which party is sealed. So the
+sealed index alone breaks the circle and the evaluation points are derived rather
+than carried, which saves `t` field elements a repetition.
+
+### A degenerate evaluation point is refused, and the prover retries
+
+Nothing stops a hashed evaluation point from landing on a root of `F`, where
+`F(r) = 0` makes the check say nothing at all. The Lagrange basis catches it,
+since the same root divides by zero there. The prover draws a fresh salt and
+tries again, up to eight times; the verifier rejects such a proof outright.
+
+The chance is `m/|K|`, about `2^-24` a point and `2^-18.5` across a whole
+Category 1 proof. Small enough never to see in testing. Large enough that leaving
+it to chance would be a bug waiting for a few hundred thousand signatures, which
+is the kind of arithmetic that decides whether something is negligible or merely
+rare.
+
+### The soundness measurement is a test, not a comment
+
+`verify` has two tests that run a prover with a corrupted `Q`. It parks the whole
+discrepancy on one chosen party's broadcast so the sum comes out zero, which is
+what a real cheating prover does. One test counts how often that gets through at
+`N = 8` over 400 trials and checks the count against 1/8. The other checks, per
+proof, that it gets through exactly when the challenge seals the chosen party.
+
+A comment claiming `1/N` would have been cheaper and would not have caught a
+wiring mistake. These do.
 
 ## Housekeeping
 

@@ -7,11 +7,11 @@ never thought about.
 
 ---
 
-## Phase 0 — Groundwork and the proof-size wall
+## Phase 0: Groundwork and the proof-size wall
 
 ### Built
 
-**`mih-circuit`** — the boolean circuit IR. A circuit is a flat, topologically
+**`mih-circuit`**: the boolean circuit IR. A circuit is a flat, topologically
 ordered gate list, where wire `i` is by definition the output of gate `i`, so
 every operand index is strictly smaller than the gate's own. The builder is the
 only way to construct one, which makes that invariant free; `validate()` exists
@@ -21,7 +21,7 @@ folding is eager and local. `evaluate_with_and_trace` returns one bit per AND
 gate in gate order, which is the trace Phase 1 needs. Statistics carry gate
 counts by kind and multiplicative depth. No dependencies.
 
-**`mih-core`** — transcript, commitments, PRG, encoding. The transcript is a
+**`mih-core`**: transcript, commitments, PRG, encoding. The transcript is a
 32-byte state, updated by hashing a tag byte, the old state and length-prefixed
 arguments; challenges ratchet the state so the same label cannot yield the same
 challenge twice. Commitments are salted SHA-256 with the repetition index and
@@ -30,14 +30,14 @@ compared in constant time. The PRG is seeded ChaCha20. The encoder is strict and
 canonical: explicit length prefixes, rejection of trailing bytes, rejection of
 non-zero padding bits in bit strings.
 
-**`mih-sym`** — SHA-256 and LowMC as circuits, plus GF(2) matrices. SHA-256
+**`mih-sym`**: SHA-256 and LowMC as circuits, plus GF(2) matrices. SHA-256
 covers one compression against the standard IV; additions are ripple-carry at 31
 AND gates each, `Ch` and `Maj` are one AND per bit via the standard rewrites, and
 rotations and shifts are pure rewiring. LowMC is parameterized over `(n, k, m, r)`
 with instances derived reproducibly from a seed, and ships with a native
 reference implementation that the circuit is differentially tested against.
 
-**`mih-wall`** — the baseline size model, as arithmetic on circuit statistics
+**`mih-wall`**: the baseline size model, as arithmetic on circuit statistics
 with its own tests.
 
 ### Measured
@@ -113,21 +113,21 @@ repetition count, not the circuit, is what makes the naive number embarrassing:
 
 ---
 
-## Phase 1 — ZKBoo: the (2,3)-decomposition
+## Phase 1: ZKBoo and the (2,3)-decomposition
 
 ### Built
 
 Eight modules in `mih-zkboo`, in dependency order, each one commit.
 
-**`params`** — the soundness expression rather than a table. One run has error
+**`params`**: the soundness expression rather than a table. One run has error
 2/3, so 219 repetitions buy 128 bits. `Parameters::with_repetitions` refuses a
 count that falls short: a proof system that quietly accepts underparameterisation
 is worse than one that will not run, because the output still looks like a proof.
 
-**`share`** — three-way additive sharing over GF(2). Any two shares are jointly
+**`share`**: three-way additive sharing over GF(2). Any two shares are jointly
 uniform; all three reconstruct.
 
-**`decompose`** — the gate rules and two duals. `execute` runs all three parties
+**`decompose`**: the gate rules and two duals. `execute` runs all three parties
 in lockstep, which is forced rather than chosen: the AND rule reads the
 successor's wire values at the same gate, so no party can be run to completion
 alone. `replay` recomputes one party from an opened pair. They live in the same
@@ -135,27 +135,27 @@ module because they have to agree about gate ordering, affine-party handling and
 tape indexing, and drift between them would produce proofs that fail with nothing
 visibly wrong in either half.
 
-**`view`** — what a party saw, and what a seed unlocks. The tape is not stored;
+**`view`**: what a party saw, and what a seed unlocks. The tape is not stored;
 the seed is, and it expands to the tape and then to the commitment opening, in
 that order, defined in exactly one place. For SHA-256 that replaces 22,296 bits
 of tape with 256 bits of seed per party per repetition.
 
-**`proof`** — the transmittable object, canonically encoded, with every decode
+**`proof`**: the transmittable object, canonically encoded, with every decode
 length taken from the circuit the verifier already holds rather than from the
 bytes. `check_shape` is separate from verification so a malformed proof and a
 false proof are distinguishable; they are entirely different events.
 
-**`prove`** — the move order enforced by the API. `commit` returns a `Committed`,
+**`prove`**: the move order enforced by the API. `commit` returns a `Committed`,
 `respond` consumes it. There is no route to a `Proof` without commitments first,
-and one commitment set cannot be answered twice — two challenge vectors against
+and one commitment set can't be answered twice: two challenge vectors against
 one set would open all three views, which is the witness.
 
-**`verify`** — four checks. Openings are genuine; the first party's AND outputs
+**`verify`**: four checks. Openings are genuine; the first party's AND outputs
 replay; the opened views produce the output shares credited to them; the three
 shares reconstruct to the statement. The third view is never opened and never
 checked, which is the 1-in-3 gap the repetition count exists to close.
 
-**`simulate`** — the zero-knowledge argument as something that runs. Given the
+**`simulate`**: the zero-knowledge argument as something that runs. Given the
 statement and the challenges but no witness, it produces a transcript that passes
 every check a real proof does.
 
@@ -216,7 +216,7 @@ it claims. Both mistakes are recorded in the test comments.
 - **Views carry everything.** The input share and the AND outputs are transmitted
   in full. Phase 2 re-derives what it can from seeds and adds seed trees.
 - **No proof-size benchmark yet.** The figure above is computed from the
-  encoding, not measured on a produced proof. Phase 2 measures both — and the
+  encoding, not measured on a produced proof. Phase 2 measures both, and the
   first thing that turned up was that this figure had gone stale.
 - **Nothing is constant-time.** The prover branches on witness-dependent data
   throughout.
@@ -235,7 +235,7 @@ it claims. Both mistakes are recorded in the test comments.
 
 ---
 
-## Phase 2 — ZKB++ and non-interactivity
+## Phase 2: ZKB++ and non-interactivity
 
 ### Built
 
@@ -244,29 +244,29 @@ is new rather than a rewrite of `mih-zkboo`: keeping ZKBoo alive is what makes
 the size table possible, and the two protocols share the decomposition and the
 parameters unchanged.
 
-**`share`** — two of the three input shares become `G(k_i)`. The third is the
+**`share`**: two of the three input shares become `G(k_i)`. The third is the
 XOR remainder, depends on the witness, and is the only one that can ever need
 sending. It is opened by two challenges out of three, so the expected cost is
 two thirds of one share per repetition instead of three whole ones.
 
-**`view`** — what travels and what is rebuilt. Three of the six published
+**`view`**: what travels and what is rebuilt. Three of the six published
 optimisations live here: only the sealed commitment is sent, no output shares
 are sent, and the first opened view's AND outputs are replayed rather than
 received.
 
-**`challenge`** — Fiat-Shamir over the statement, the circuit shape, and every
+**`challenge`**: Fiat-Shamir over the statement, the circuit shape, and every
 repetition's three commitments and three output shares. The transmitted form is
 deliberately not hashed: it determines the commitments, and those are bound.
 
-**`proof`** — the compact object, a canonical encoding, and a per-component size
+**`proof`**: the compact object, a canonical encoding, and a per-component size
 breakdown that is asserted to equal the encoded length.
 
-**`prove`** — one call. Phase 1 enforced the move order in the type system;
+**`prove`**: one call. Phase 1 enforced the move order in the type system;
 here it is arithmetic, since the challenge is a function of the commitments.
 Every repetition is run before any challenge exists, because repetition 0's
 challenge depends on repetition 218's commitments.
 
-**`verify`** — four checks collapsed into one.
+**`verify`**: four checks collapsed into one.
 
 ### Measured
 
@@ -321,7 +321,7 @@ the formula does not carry. Nothing is missing and nothing is counted twice.
 
 Four percent remain against their headline 618 KB. Since the formula reconciles
 exactly, the difference is in what is being counted rather than in the
-construction — most likely a slightly lower AND count for their SHA-256 circuit,
+construction, most likely a slightly lower AND count for their SHA-256 circuit,
 which would need their circuit to check and is recorded here as unverified
 rather than explained away.
 
@@ -368,7 +368,7 @@ what caught it. See the correction above.
 
 ---
 
-## Phase 3 — KKW, preprocessing and cut-and-choose
+## Phase 3: KKW, preprocessing and cut-and-choose
 
 ### Built
 
@@ -447,9 +447,9 @@ executions as well.
 
 ### Verified
 
-- The soundness expression reproduces all six published parameter sets —
+- The soundness expression reproduces all six published parameter sets,
   `(4, 218, 65)`, `(8, 252, 44)`, `(16, 352, 33)`, `(32, 462, 27)`,
-  `(64, 631, 23)`, `(128, 916, 20)` — at 128.0 to 128.1 bits, each minimal in
+  `(64, 631, 23)` and `(128, 916, 20)`, at 128.0 to 128.1 bits, each minimal in
   `tau`, each with its worst `k` strictly inside the range.
 - The search, pointed at LowMC with `N = 64`, returns `M = 631, tau = 23`:
   the paper's own set for that party count, arrived at from the size model
@@ -457,7 +457,7 @@ executions as well.
 - Honest proofs verify. Tampering with the masked input, a broadcast bit, an
   `aux` bit, a commitment, an opened seed, a tree node, the statement or any
   index in the proof is rejected, each by the check it belongs to.
-- An instance whose `aux` is wrong is reported with the gate it fails at — the
+- An instance whose `aux` is wrong is reported with the gate it fails at, and the
   one error in three phases that points at a location, because `aux` is checked
   per gate against a recomputation rather than through a hash.
 
@@ -469,7 +469,7 @@ back to nothing at `tau = M`, where nothing is opened and a prover who botched
 every preprocessing instance wins outright. The monotonicity test that gave
 confidence swept `tau` only to 40, entirely inside the rising part. Replaced
 with a linear scan, and the curve's actual shape is now three tests: it rises
-then falls, `tau = M` proves nothing, and the sufficient range is an interval —
+then falls, `tau = M` proves nothing, and the sufficient range is an interval,
 for `N = 16, M = 352` it is `[33, 326]`.
 
 **The size model was missing a term, and a measurement found it.** The
@@ -483,7 +483,7 @@ added the search recommended a larger `M` than the encoding liked.
 travels only in the runs that do not seal that party, so the count of `aux`
 blocks is a draw around `tau * (N - 1) / N`, each block one bit per AND gate.
 Across seven seeds at `N = 16, M = 352` the measured size ran from 199,958 to
-208,375 bytes — a spread wider than the gap to the neighbouring parameter sets.
+208,375 bytes, a spread wider than the gap to the neighbouring parameter sets.
 A single measurement of one set against another orders them by nothing. The
 model estimates the mean and says so.
 
@@ -533,7 +533,7 @@ Figure 2 after the module was written, which is later than it should have been.
 
 ---
 
-## Phase 4 — A signature scheme
+## Phase 4: A signature scheme
 
 ### Built
 
@@ -594,7 +594,7 @@ Where a signature's bytes go, at `N = 8`:
 ```
 
 A public key is 25 bytes; a signing key is the 128-bit LowMC key. Binding a
-message to a proof — the salt and the level tag — costs 33 bytes, 0.13%.
+message to a proof (the salt and the level tag) costs 33 bytes, 0.13%.
 
 Against the published scheme this follows: Picnic3-L1 is about 12.5 KB, so this
 is 2.03x its size. Picnic3 reached a similar party-count conclusion from the
@@ -607,7 +607,7 @@ other direction, `N = 16` where its predecessor used `N = 64`.
 - The corpus checked crosswise: no signature in it verifies under any other
   message in it.
 - Tamper tests on the message, the salt, the public key, and every byte of the
-  signature — 150 positions sampled across the encoding, none of them free.
+  signature: 150 positions sampled across the encoding, none of them free.
 - Truncated, extended, relabelled and malformed encodings rejected, with an
   encoding error distinguishable from a proof failure.
 - Known-answer vectors at the real L1 parameters, including the parameter set
@@ -623,7 +623,7 @@ rewrites the statement bytes inside the proof to match. The expectation was a
 challenge mismatch. What actually fires is `OutputMismatch`, from the replay:
 the online instances produce the image the forger's key really maps to, which
 is no longer the statement. The challenge would have caught it a step later.
-That is a second case — after Phase 3's measurement over broadcast flips — where
+That's a second case, after Phase 3's measurement over broadcast flips, where
 only one of the two checks fires, and it is the one that names an instance.
 
 The test now decodes the rewritten signature and asserts the statement really
@@ -638,7 +638,7 @@ attributed the whole measured spread to it. The three known-answer vectors span
 components found the cut-and-choose tree moving too: its cover is minimal for
 the subset the challenge picked, and how many nodes that takes depends on
 *which* instances were picked, not only how many. The vectors separate the two
-effects cleanly — vector 2 differs from vector 1 in `aux` alone, vector 3 from
+effects cleanly: vector 2 differs from vector 1 in `aux` alone, vector 3 from
 vector 2 in the tree alone. Phase 3's documentation and its spread test are
 corrected; that test had been passing by luck.
 
@@ -652,7 +652,7 @@ is a search against the circuit for that reason.
 ### The constant-time review
 
 Seven findings, in `mih-sig::timing`. The signing path has no branch on secret
-data at the Rust level — `&` on `bool` does not short-circuit, LowMC's S-box is
+data at the Rust level, since `&` on `bool` doesn't short-circuit, LowMC's S-box is
 the same, and `mul_vec` filters on the matrix's public bits while only indexing
 the secret vector. What the review found instead:
 
@@ -666,7 +666,7 @@ the secret vector. What the review found instead:
 3. **Secrets are stored one bit per byte**, which is both the performance
    problem and a large surface for finding 1.
 4. `SecretKey::ct_eq` is constant time and allocates two unwiped copies of the
-   key getting there — which is finding 1 eating its own fix.
+   key getting there, which is finding 1 eating its own fix.
 5. The expensive key-membership check is a `debug_assert`, verified by a test
    that would notice it becoming an `assert`.
 6. No error path in signing depends on a key's contents.
@@ -711,12 +711,12 @@ measurement that showed nothing would have been read as evidence of safety.
 
 ---
 
-## Phase 5 — A typed frontend for decompositions
+## Phase 5: A typed frontend for decompositions
 
 ### Built
 
 - `mih-lang/leak`: party markers, dependency sets over the three shares, and
-  the visibility rule as three `impl` blocks — one per party, no blanket impl,
+  the visibility rule as three `impl` blocks, one per party, no blanket impl,
   no escape hatch. Carries `#[diagnostic::on_unimplemented]`, so a violation
   reports the violated property rather than a missing trait.
 - `mih-lang/budget`: the KKW soundness bound evaluated during compilation,
@@ -737,6 +737,26 @@ measurement that showed nothing would have been read as evidence of safety.
 
 57 tests in `mih-lang`, 444 across the workspace, plus the compile-fail suite.
 
+### Recorded after the fact: the debug profile
+
+This section was written during Phase 6, because the finding arrived after the
+Phase 5 pull request had already merged and the correction was deferred rather
+than rushed.
+
+`cargo test` without `--release` panicked in
+`mih-kkw/src/online.rs`: `parties as u8 + byte` overflows at 16 parties and byte
+`0xff`. Release builds turn overflow checks off, and for the first five phases
+every test run in this project used `--release`, so a `u8` addition in a test
+helper had been wrapping silently since Phase 3.
+
+The fix is `wrapping_add` at five sites, which is what the code meant all along.
+The interesting part is the class rather than the bug. One arithmetic class had
+been invisible by construction for five phases, in a project whose whole subject
+is arithmetic. Running the entire workspace in debug found exactly one failure,
+so the blast radius was small, but nothing about the testing discipline
+guaranteed that. Debug runs about ten times slower (`mih-sig` takes 194 seconds
+against 17, `mih-lang` 51 against 9) and the README now asks for both profiles.
+
 ### Verified
 
 - **The typed circuits are the hand-written ones gate for gate.** SHA-256 at
@@ -748,7 +768,7 @@ measurement that showed nothing would have been read as evidence of safety.
 - KKW and ZKB++ proofs over the typed circuits are byte-identical to those over
   the hand-written ones, and each verifies against the other's circuit.
 - The derived decomposition agrees with `mih_zkboo::decompose::execute` bit for
-  bit — exhaustively over a mixed circuit, and once at LowMC's full size.
+  bit, exhaustively over a mixed circuit, and once at LowMC's full size.
 - The typed AND rule agrees with Phase 1's over all 64 input combinations, and
   the three parties' broadcasts reconstruct the product over all 512.
 - The compile-time budget agrees with Phase 3's runtime implementation on all
@@ -798,7 +818,7 @@ way a borrow-check error is not.
 **The budget's obligation does not fire under `cargo check`.** The
 compile-fail suite found this, not reasoning about it. `Proves::CHECK` is an
 associated constant of a generic impl, so it is evaluated at monomorphisation,
-and a metadata-only build never gets there — `trybuild` builds that way, and so
+and a metadata-only build never gets there. `trybuild` builds that way, and so
 does anyone who runs `cargo check` and says "it compiles". The fix is
 `require_soundness!`, which expands to a concrete `const` item; concrete const
 items are evaluated during type checking. The generic function is kept for
@@ -816,7 +836,7 @@ value was built in two steps.
 
 The obligation belongs on what enters a view, because a view is what gets
 committed and possibly opened, and it is therefore the only place leakage can
-happen. That makes the prover typable and the leak impossible — through that
+happen. That makes the prover typable and the leak impossible, through that
 door. `limits` is explicit that there are others.
 
 ### What the type system does not prove
@@ -854,10 +874,106 @@ compiled into a binary that leaks through timing is well-typed and leaking.
 ### Notes for Phase 6
 
 - The leakage rule is specific to the (2,3)-decomposition. Phase 3's `N`-party
-  preprocessing has a different rule — the sealed party is chosen per instance —
+  preprocessing has a different rule, since the sealed party is chosen per instance,
   and nothing here types it. A modern variant will need its own.
 - `derive` and `mih_zkboo::decompose::execute` now both exist and agree. One of
   them should go, and the argument for keeping the typed one is the compile-fail
   suite rather than anything about its output.
 - The writeup should lead with the gap statement in `limits`. The mechanised
   arguments are the smaller half of what this phase has to say.
+
+---
+
+## Phase 6: SDitH, syndrome decoding in the head
+
+### What is there
+
+- `mih-sd/field`: GF(256) with the Rijndael modulus, and GF(2^32) as a degree-4
+  extension of it. The extension is where the identity gets checked.
+- `mih-sd/poly`: polynomial arithmetic over either field, with division that
+  returns its remainder rather than hiding it, Lagrange interpolation, and
+  evaluation of a base-field polynomial at an extension point.
+- `mih-sd/instance`: the syndrome decoding instance. `H` in standard form,
+  key generation, regular weight across splits, and a secret key whose `Debug`
+  prints its shape and not the witness.
+- `mih-sd/encode`: the reduction. Witness to `S`, `Q`, `P`, with the weight bound
+  enforced here and nowhere later.
+- `mih-sd/share`: additive sharing over both fields.
+- `mih-sd/mpc`: the masked multiplication check, one Beaver triple per point.
+- `mih-sd/params`: the false-positive rate and the Kales-Zaverucha forgery bound.
+- `mih-sd/proof`: the five-round structure, two Fiat-Shamir challenges, canonical
+  encoding, and a size breakdown that has to add up to the encoded length.
+- `mih-sd/prove` and `mih-sd/verify`: the prover, the party machinery the verifier
+  re-runs, and a deliberately cheating prover used to measure soundness.
+- `mih-sd/sizes`: the comparison table, computed on this side and sourced on the
+  other.
+- `tests/category_one.rs`: the published parameters, end to end, through the bytes.
+
+117 tests in `mih-sd`, 561 across the workspace.
+
+### Verified
+
+- **The false-positive rate reproduces the published table.** The derivation here
+  gives `p = ((m + w)/|K|)^t`, which at `m = 230`, `w = 79`, `t = 3` and
+  `|K| = 2^32` is `(309/2^32)^3 = 2^-71.2`. The specification's Category 1
+  hypercube row prints `2^-71.2`. Two derivations, one from the construction here
+  and one published, agreeing to the digit on the page.
+- **The predicted proof size equals the measured one.** 11,201 bytes at Category 1,
+  computed by `expected_size` and checked against the encoded file. The breakdown
+  by purpose sums to the same number.
+- **The `1/N` is measured.** A prover with a corrupted `Q` parks the discrepancy on
+  one party's broadcast. Over 400 trials at `N = 8` it gets through at the
+  expected rate, and per proof it gets through exactly when the challenge seals
+  the party it chose.
+- **A degenerate point is caught rather than accepted.** Every evaluation point on
+  the grid is refused by the Lagrange basis, which is where `F(r) = 0` would
+  otherwise make the check vacuous.
+- **The affine constants are carried once.** Both the syndrome and `Q`'s monic
+  leading coefficient go to party zero alone, tested at even and odd party counts,
+  because an odd count hides the bug.
+
+### Found while building
+
+- **The multiplication check was unsound without a mask.** The error polynomial can
+  be a non-zero constant, and one false triple then cancels it at every point in
+  the field. Found by writing the soundness analysis for `params`, after `mpc`
+  had been written and tested. `epsilon` is drawn after the commitment, so the
+  prover has to guess it.
+- **An AES known-answer value was wrong in the test, not the code.** The expectation
+  asserted `0xd4 * 0xbf = 0x6b`, which is a MixColumns intermediate rather than a
+  field product. The real product is `0xf3`, confirmed independently.
+- **The parity in `the_constant_term_is_carried_once` was inverted.** Adding a
+  constant `N` times equals adding it once exactly when `N` is odd, not even. The
+  test failed at two parties and the comment was the thing that was wrong.
+- **The repetition count is not `lambda / log2(N)`.** That gives 16 at `N = 256`,
+  and 16 reaches exactly 120 bits. A forger grinds one repetition's MPC check for
+  2^67 and then guesses the sealed party in the remaining fifteen for 2^120.
+  Eight bits short, which is small enough that the naive figure looks right.
+- **More evaluation points help for longer than expected.** The first draft of the
+  test claimed they stop mattering past three. They stop mattering once grinding
+  a single repetition costs more than the whole forgery, which at `t = 10` is true
+  and at `t = 3` is not. So the specification's `t = 3` is a size choice rather
+  than a soundness one: a tenth point saves a repetition, and a repetition costs
+  far more bytes than seven more evaluations.
+
+### Deliberately not done
+
+- **No hypercube.** The specification simulates `N` parties from `log2(N)`
+  executions. This runs all of them, and pays 36% over the published size for it.
+  The hypercube optimises the simulation rather than the argument.
+- **`d = 1` only.** The d-split variant needs one triple per block per point and
+  the proof structure carries one. Category 1 uses `d = 1`. `prove` and `verify`
+  refuse `d > 1` instead of producing something that doesn't mean what it says,
+  and `encode` handles general `d` and is tested at `d = 2`.
+- **Version 1, not version 2.** The scheme's own authors superseded this design.
+  v1.1 raised the parameters after an analysis put the real ISD cost near 134.6
+  bits rather than 143, and v2.0 restructured it into a general
+  polynomial-constraint framework at under half the size. v1 is implemented
+  because its reduction is the instructive one.
+- **The hardness of the instance is inherited.** Nothing here models
+  information-set decoding or generalised birthday costs. Everything in `params`
+  is about the proof system sitting on top.
+- **Not constant-time.** Phase 4's seven findings apply unchanged, starting with
+  the first: nothing gets wiped. Field inversion here is Fermat exponentiation,
+  which is at least data-independent, but that's one line item on a list this
+  phase did not work through.
