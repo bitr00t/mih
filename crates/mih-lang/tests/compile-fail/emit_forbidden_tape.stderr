@@ -1,0 +1,21 @@
+error[E0277]: this value depends on a tape that P1 may not read
+  --> tests/compile-fail/emit_forbidden_tape.rs:12:10
+   |
+12 |     emit(xor(mine, forbidden));
+   |     ---- ^^^^^^^^^^^^^^^^^^^^ placing it in this view would need randomness the party does not hold
+   |     |
+   |     required by a bound introduced by this call
+   |
+   = help: the trait `TapeVisibleInViewOf<P1>` is not implemented for `Deps<Yes, Yes, No>`
+   = note: party i may read the tapes of parties i and i+1, never that of i+2
+help: the trait `TapeVisibleInViewOf<P1>` is implemented for `Deps<No, B, C>`
+  --> src/leak.rs
+   |
+   | impl<B: Flag, C: Flag> TapeVisibleInViewOf<P1> for Deps<No, B, C> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Leakage<Deps<No, No, No>, Deps<Yes, Yes, No>>` to implement `HoldableBy<P1>`
+note: required by a bound in `emit`
+  --> src/rules.rs
+   |
+   | pub fn emit<P: Party, L: HoldableBy<P>>(value: Local<P, L>) -> bool {
+   |                          ^^^^^^^^^^^^^ required by this bound in `emit`

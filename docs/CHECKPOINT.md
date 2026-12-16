@@ -708,3 +708,156 @@ measurement that showed nothing would have been read as evidence of safety.
   changing.
 - Signing time is now a first-class number. Phase 5 should not report a size
   without one beside it.
+
+---
+
+## Phase 5 — A typed frontend for decompositions
+
+### Built
+
+- `mih-lang/leak`: party markers, dependency sets over the three shares, and
+  the visibility rule as three `impl` blocks — one per party, no blanket impl,
+  no escape hatch. Carries `#[diagnostic::on_unimplemented]`, so a violation
+  reports the violated property rather than a missing trait.
+- `mih-lang/budget`: the KKW soundness bound evaluated during compilation,
+  including a `const fn` base-two logarithm, because no transcendental in the
+  standard library is `const`.
+- `mih-lang/wire`: typed wires branded to their program by an invariant
+  lifetime, and bundles carrying their width as a const generic.
+- `mih-lang/rules`: the (2,3) AND rule, written once in a macro and
+  instantiated for each party, with its leakage obligation discharged at the one
+  checked exit.
+- `mih-lang/derive`: the circuit walk that applies the rules, producing the
+  three parties' views.
+- `mih-lang/programs`: SHA-256 and LowMC through the frontend.
+- `mih-lang/identity`: byte-identity carried out to proofs and a signature.
+- `mih-lang/limits`: what the type system proves and what it does not.
+- `tests/compile-fail/`: seven programs that must not compile, each paired with
+  the error it must produce.
+
+57 tests in `mih-lang`, 444 across the workspace, plus the compile-fail suite.
+
+### Verified
+
+- **The typed circuits are the hand-written ones gate for gate.** SHA-256 at
+  134,671 gates and LowMC at PICNIC_L1 at 8,243, compared position by position.
+- **A signature built over the typed circuit reproduces Phase 4's frozen
+  vectors.** This is the test worth having: the vectors were written down a
+  phase ago, by digest, and cannot have been written to match a frontend that
+  did not exist. Everything else here compares two things built in the same run.
+- KKW and ZKB++ proofs over the typed circuits are byte-identical to those over
+  the hand-written ones, and each verifies against the other's circuit.
+- The derived decomposition agrees with `mih_zkboo::decompose::execute` bit for
+  bit — exhaustively over a mixed circuit, and once at LowMC's full size.
+- The typed AND rule agrees with Phase 1's over all 64 input combinations, and
+  the three parties' broadcasts reconstruct the product over all 512.
+- The compile-time budget agrees with Phase 3's runtime implementation on all
+  six published parameter sets and on a grid of over a hundred other
+  combinations.
+- The `const fn` logarithm agrees with `f64::log2` to twelve digits across nine
+  orders of magnitude, and on subnormals.
+
+### Four things the compiler found that review had not
+
+**An algebraically correct reformulation is a different circuit.** The typed
+`majority` was written as `((a^b) & (c^b)) ^ b`, which computes majority
+correctly. The builder's is `((a^c) & (b^c)) ^ c`. Same function, different
+gates in different positions, and SHA-256 came out 2,308 gates short. `choose`
+had the AND's operands the other way round, which is also a different gate.
+Byte-identity is not preserved by algebraic equivalence, and that is the whole
+reason this phase's hardest requirement is worth having.
+
+**LowMC's round constant and round key do not commute, for the encoder.** The
+first draft applied the constant first, as a constant wire XOR-ed in. The
+hand-written version XORs the key first and turns a set constant bit into a
+`not` directly. Both are the same circuit algebraically; the builder folds
+`xor(x, true)` into `not(x)`, so one order emits `Not` then `Xor` and the other
+the reverse. Found at gate 3,455 of 8,243.
+
+**`Bits::rotate_right` indexes the other way from SHA-256's words.** The generic
+bundle is least-significant-bit first; a SHA-256 word is most-significant-bit
+first, which is how the standard is written. Using the generic helper would have
+built a circuit that compiles, evaluates, and rotates in the wrong direction.
+The word helpers are their own for that reason and the convention clash is a
+test.
+
+**A snapshot of rustc's prose is not a test.** The suite had an eighth case,
+for the program brand, and it failed on a second machine immediately: one
+toolchain renders the borrow-check note as "`p` is a reference that is only
+valid in the closure body" and another as "`p` is only valid in the closure
+body". Same error, same line, same reason.
+
+The brand is an invariant lifetime, so there is no `on_unimplemented` hook and
+no way for this crate to phrase the message. The case was removed, the brand is
+tested positively in `wire`, and `limits` records it as a gap. The distinction
+that matters is which checks the project can speak for: the four leakage cases
+carry this crate's own text, the two budget cases carry its panic string, and
+the width case's content is its own type names. Those are snapshot-stable in a
+way a borrow-check error is not.
+
+**The budget's obligation does not fire under `cargo check`.** The
+compile-fail suite found this, not reasoning about it. `Proves::CHECK` is an
+associated constant of a generic impl, so it is evaluated at monomorphisation,
+and a metadata-only build never gets there — `trybuild` builds that way, and so
+does anyone who runs `cargo check` and says "it compiles". The fix is
+`require_soundness!`, which expands to a concrete `const` item; concrete const
+items are evaluated during type checking. The generic function is kept for
+generic contexts with the limitation written on it.
+
+### The design decision that took a false start
+
+The leakage obligation is on *emission*, not on construction.
+
+A prover knows everything: it holds all three shares and all three tapes, and
+`execute` runs all three parties in one pass. So "party `i` may not compute from
+share `i + 2`" is false about the implementation and would have made the prover
+untypable. Putting the bound on construction also let a leak through anywhere a
+value was built in two steps.
+
+The obligation belongs on what enters a view, because a view is what gets
+committed and possibly opened, and it is therefore the only place leakage can
+happen. That makes the prover typable and the leak impossible — through that
+door. `limits` is explicit that there are others.
+
+### What the type system does not prove
+
+Stated in full in `mih-lang/limits`, with runnable demonstrations. The three
+largest:
+
+- **`Local::peek` bypasses the obligation entirely**, and has to, because the
+  prover reads its own results. The guarantee is about one door.
+- **The type records which party's tape a value came from, not that the tape is
+  random.** A rule with a constant tape types perfectly and reveals the witness.
+- **Well-typed is not zero-knowledge.** The typing rule is a necessary condition
+  extracted from the simulation argument, not the argument itself.
+
+Phase 4's constant-time findings stand unchanged. A well-typed decomposition
+compiled into a binary that leaks through timing is well-typed and leaking.
+
+### Deliberately not done
+
+- **No optimising frontend, ever.** An optimisation that changed the gate order
+  would change every proof the project has produced, and `mih-sig`'s vectors
+  would catch it. The IR's folding set is Phase 0's, inherited unchanged, and
+  `wire` tests that this layer adds nothing to it.
+- **The prover was not retargeted.** It consumes a `Circuit`, which is what the
+  frontend produces, so there was nothing to retarget. `derive` is an
+  alternative to Phase 1's walk, checked against it, and not a replacement for
+  it.
+- **`mih-lang/derive` depends on `mih-zkboo`**, which points the wrong way. It
+  imports Phase 1's affine-party convention rather than declaring it again,
+  because a second declaration of a constant that must agree with the first is
+  worse. The right fix is moving the convention below both; deferred.
+- **No parsed DSL.** The frontend is embedded in Rust, because the roadmap asks
+  for `tests/compile-fail/` and "does not compile", and that means rustc.
+
+### Notes for Phase 6
+
+- The leakage rule is specific to the (2,3)-decomposition. Phase 3's `N`-party
+  preprocessing has a different rule — the sealed party is chosen per instance —
+  and nothing here types it. A modern variant will need its own.
+- `derive` and `mih_zkboo::decompose::execute` now both exist and agree. One of
+  them should go, and the argument for keeping the typed one is the compile-fail
+  suite rather than anything about its output.
+- The writeup should lead with the gap statement in `limits`. The mechanised
+  arguments are the smaller half of what this phase has to say.

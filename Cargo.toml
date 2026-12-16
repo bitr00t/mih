@@ -4,6 +4,7 @@ members = [
     "crates/mih-circuit",
     "crates/mih-core",
     "crates/mih-kkw",
+    "crates/mih-lang",
     "crates/mih-sig",
     "crates/mih-sym",
     "crates/mih-wall",

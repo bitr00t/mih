@@ -1,0 +1,20 @@
+error[E0080]: evaluation panicked: soundness budget exhausted: this parameter set does not prove the security level it is being used at. Check `Budget::BITS` for what it does prove, and `mih_lang::budget::report` to print it.
+ --> tests/compile-fail/everything_online.rs:8:1
+  |
+8 | mih_lang::require_soundness!(64, 500, 500, 128);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+  |
+note: inside `assert_reaches`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/budget.rs
+  |
+  | /     assert!(
+  | |         soundness_bits(parties, instances, online) >= lambda as f64,
+  | |         "soundness budget exhausted: this parameter set does not prove the \
+  | |          security level it is being used at. Check `Budget::BITS` for what it \
+  | |          does prove, and `mih_lang::budget::report` to print it."
+  | |     );
+  | |_____- in this macro invocation
