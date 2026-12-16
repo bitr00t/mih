@@ -33,6 +33,7 @@
 //! modules were a chain; these three are a cycle.
 
 pub mod binding;
+pub mod kat;
 pub mod keys;
 pub mod params;
 pub mod sign;
