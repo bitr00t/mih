@@ -1,4 +1,4 @@
-# mih — Roadmap
+# mih: Roadmap
 
 > Working title: `mih` (MPC-in-the-Head). Rename before the first public commit.
 
@@ -60,7 +60,7 @@ mih/
 
 ---
 
-## Phase 0 — Groundwork and the proof-size wall
+## Phase 0: Groundwork and the proof-size wall
 
 **Goal.** Build everything the proof system will sit on, and establish the baseline
 problem that the rest of the project exists to attack.
@@ -80,7 +80,7 @@ problem that the rest of the project exists to attack.
   and stream cipher underneath come from crates; the domain separation, the commitment
   structure, and the encoding are the project's own and are specified in writing.
 
-**Deliverable — the wall.** A benchmark that computes, for SHA-256 and for LowMC, the
+**Deliverable, the wall.** A benchmark that computes, for SHA-256 and for LowMC, the
 proof size of a naive MPCitH construction: all three views stored in full, repeated
 often enough for 128-bit soundness. Print the number in megabytes. Every later phase
 reports its size against this baseline.
@@ -95,7 +95,7 @@ reports its size against this baseline.
 
 ---
 
-## Phase 1 — ZKBoo: the (2,3)-decomposition
+## Phase 1: ZKBoo and the (2,3)-decomposition
 
 **Goal.** A working interactive zero-knowledge proof of knowledge for
 "I know `x` such that `SHA256(x) = y`".
@@ -124,7 +124,7 @@ the original paradigm.
 
 ---
 
-## Phase 2 — ZKB++ and non-interactivity
+## Phase 2: ZKB++ and non-interactivity
 
 **Goal.** Cut the proof down to what is actually necessary and remove the verifier from
 the loop.
@@ -153,7 +153,7 @@ for the same circuit and the same security level.
 
 ---
 
-## Phase 3 — KKW and the preprocessing model
+## Phase 3: KKW and the preprocessing model
 
 **Goal.** The second big idea of the field: move the expensive part into a preprocessing
 phase that is checked by cut-and-choose, and run the online phase with many parties.
@@ -180,7 +180,7 @@ Applications to Post-Quantum Signatures" (CCS 2018).
 
 ---
 
-## Phase 4 — A signature scheme
+## Phase 4: A signature scheme
 
 **Goal.** Turn the proof system into a Picnic-style post-quantum signature: the secret
 key is a LowMC preimage, the signature is a NIZK of knowledge of it, with the message
@@ -203,7 +203,7 @@ bound into the challenge.
 
 ---
 
-## Phase 5 — The thesis: a typed frontend for decompositions
+## Phase 5: The thesis, a typed frontend for decompositions
 
 **Goal.** This is the phase that makes the project an argument rather than a
 reimplementation. Everything before it is the substrate.
@@ -232,7 +232,7 @@ reimplementation. Everything before it is the substrate.
 
 ---
 
-## Phase 6 — The modern frontier, and the writeup
+## Phase 6: The modern frontier, and the writeup
 
 **Goal.** Reach the line of current work, then close the project properly.
 
@@ -244,10 +244,14 @@ reimplementation. Everything before it is the substrate.
     sublinear opening costs.
   - **SDitH**, MPCitH applied to syndrome decoding, if the goal is to leave the
     symmetric-primitive world and work over larger fields.
-- Context worth writing down: as of 14 May 2026, NIST moved nine schemes into round 3 of
+- Context worth writing down: on 14 May 2026 NIST moved nine schemes into round 3 of
   its Additional Digital Signatures process, of which FAEST, MQOM and SDitH are the
   MPCitH-family candidates. The paradigm this project implements is a live
   standardization track, not a historical curiosity.
+- That count is now eight. The HAWK team withdrew their lattice-based scheme on
+  29 July 2026, one day after a key-recovery attack reduced HAWK-256's estimated
+  work factor from 2^64 to 2^38. Any text in this repository that says "nine"
+  without a date is wrong, which is why the date is in the sentence above.
 - Final documentation pass: README, CHECKPOINT, ROADMAP, DESIGN_DECISIONS.
 - An English blog post: the arc from the Phase 0 proof-size wall to the typed frontend,
   with the size table as the spine of the argument.
@@ -258,6 +262,22 @@ reimplementation. Everything before it is the substrate.
 - The documentation set is complete and a reader can rebuild the project's reasoning
   from it without reading the code.
 - The blog post is drafted.
+
+**What was built.** SDitH, for the reason listed above: it leaves the
+symmetric-primitive world and the reduction from a weight bound to a polynomial
+identity is the most instructive thing on the list. `crates/mih-sd` implements
+version 1 of the specification at the published Category 1 parameters, in ten
+modules, ending at 11,201 bytes against Phase 4's 25,443. The scope was cut in one
+place and it's recorded rather than implied: the protocol covers `d = 1`, which is
+what Category 1 uses, and refuses `d > 1` instead of producing a wrong proof.
+
+Two things the roadmap didn't anticipate. The repetition count isn't
+`lambda / log2(N)`, because a five-round protocol has two Fiat-Shamir challenges
+and a forger attacks them separately; the Kales-Zaverucha bound is now in the
+reading list. And the multiplication check needs a mask drawn after the
+commitment, which the first version of `mpc` didn't have. Writing the soundness
+analysis is what found that, which is an argument for writing the analysis before
+calling a module finished.
 
 ---
 
@@ -272,13 +292,17 @@ reimplementation. Everything before it is the substrate.
 
 ## Reading list
 
-- Ishai, Kushilevitz, Ostrovsky, Sahai — Zero-knowledge from secure multiparty
-  computation (STOC 2007). The origin.
-- Giacomelli, Madsen, Orlandi — ZKBoo (USENIX Security 2016).
-- Chase et al. — Post-quantum zero-knowledge and signatures from symmetric-key
-  primitives (CCS 2017). ZKB++ and Picnic.
-- Katz, Kolesnikov, Wang — KKW (CCS 2018).
-- Baum, Malozemoff, Rosen, Scholl — Mac'n'Cheese, and Yang et al. — QuickSilver, for the
-  VOLE line leading into FAEST.
-- Feneuil, Rivain — Threshold computation in the head.
+- Ishai, Kushilevitz, Ostrovsky, Sahai, *Zero-knowledge from secure multiparty
+  computation* (STOC 2007). The origin.
+- Giacomelli, Madsen, Orlandi, *ZKBoo* (USENIX Security 2016).
+- Chase et al., *Post-quantum zero-knowledge and signatures from symmetric-key
+  primitives* (CCS 2017). ZKB++ and Picnic.
+- Katz, Kolesnikov, Wang, *KKW* (CCS 2018).
+- Baum, Malozemoff, Rosen, Scholl, *Mac'n'Cheese*, and Yang et al., *QuickSilver*,
+  for the VOLE line leading into FAEST.
+- Feneuil, Rivain, *Threshold computation in the head*.
+- Kales, Zaverucha, *An attack on some signature schemes constructed from
+  five-pass identification schemes* (CANS 2020). The forgery bound Phase 6 uses.
+- Aguilar-Melchor, Gama, Howe, Hülsing, Joseph, Yue, *The return of the SDitH*
+  (EUROCRYPT 2023).
 - The FAEST, MQOM and SDitH NIST submission specifications.
