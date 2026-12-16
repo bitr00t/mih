@@ -32,8 +32,10 @@
 //! not in them. The earlier phases committed one module at a time because their
 //! modules were a chain; these three are a cycle.
 
+pub mod binding;
 pub mod keys;
 pub mod params;
 
+pub use binding::{context, Context, Salt, BINDING, SALT_LEN};
 pub use keys::{KeyError, KeyPair, PublicKey, SecretKey};
 pub use params::{curve, for_level, Level, SignatureParams};
