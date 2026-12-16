@@ -57,6 +57,7 @@ pub mod budget;
 pub mod derive;
 pub mod identity;
 pub mod leak;
+pub mod limits;
 pub mod programs;
 pub mod rules;
 pub mod wire;
