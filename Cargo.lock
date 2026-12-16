@@ -93,6 +93,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mih-lang"
+version = "0.1.0"
+dependencies = [
+ "mih-circuit",
+]
+
+[[package]]
 name = "mih-sig"
 version = "0.1.0"
 dependencies = [

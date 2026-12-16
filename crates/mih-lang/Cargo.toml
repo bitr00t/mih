@@ -1,0 +1,10 @@
+[package]
+name = "mih-lang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A typed frontend for decompositions: leakage types and a soundness budget"
+
+[dependencies]
+mih-circuit.workspace = true
