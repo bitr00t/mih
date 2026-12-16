@@ -99,8 +99,10 @@ dependencies = [
  "mih-circuit",
  "mih-core",
  "mih-kkw",
+ "mih-sig",
  "mih-sym",
  "mih-zkboo",
+ "mih-zkbpp",
  "sha2",
 ]
 
