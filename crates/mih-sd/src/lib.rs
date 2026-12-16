@@ -62,6 +62,7 @@ pub mod instance;
 pub mod mpc;
 pub mod params;
 pub mod poly;
+pub mod proof;
 pub mod share;
 
 pub use encode::{encode, identity_holds, Block, EncodeError, Encoded};
@@ -70,4 +71,5 @@ pub use instance::{generate, Instance, PublicKey, SdParams, SecretKey, SDITH_L1_
 pub use mpc::{Inputs, Triple};
 pub use params::{forgery_bits, minimal_repetitions, MpcParams};
 pub use poly::{Field, Poly};
+pub use proof::{Params, Proof};
 pub use share::{split_base, split_ext, Sharing};

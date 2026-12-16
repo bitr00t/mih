@@ -8,3 +8,4 @@ description = "SDitH: MPC-in-the-Head over syndrome decoding"
 
 [dependencies]
 mih-core.workspace = true
+mih-kkw.workspace = true
