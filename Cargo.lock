@@ -148,6 +148,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mih-sd"
+version = "0.1.0"
+dependencies = [
+ "mih-core",
+ "mih-kkw",
+]
+
+[[package]]
 name = "mih-sig"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,10 @@
+[package]
+name = "mih-sd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "SDitH: MPC-in-the-Head over syndrome decoding"
+
+[dependencies]
+mih-core.workspace = true
