@@ -54,6 +54,7 @@
 //! 9. `limits` - what the type system proves and what it does not.
 
 pub mod budget;
+pub mod derive;
 pub mod leak;
 pub mod rules;
 pub mod wire;

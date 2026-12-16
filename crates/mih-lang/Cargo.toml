@@ -8,7 +8,8 @@ description = "A typed frontend for decompositions: leakage types and a soundnes
 
 [dependencies]
 mih-circuit.workspace = true
+mih-zkboo.workspace = true
 
 [dev-dependencies]
+mih-core.workspace = true
 mih-kkw.workspace = true
-mih-zkboo.workspace = true
