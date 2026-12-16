@@ -147,6 +147,136 @@ cannot be accused of beating a strawman.
 
 ---
 
+## Phase 4
+
+### The EUF-CMA argument, and what it rests on
+
+The roadmap asked for this to be written out rather than cited. Written out, it
+is short, because almost all of it is inherited.
+
+**The claim.** Existential unforgeability under chosen-message attack: an
+adversary given a public key and a signing oracle cannot produce a valid
+signature on a message it did not query.
+
+**The argument.** Suppose an adversary produces one. Its signature is a KKW
+proof whose challenge was drawn over a context binding this level, this public
+key, a salt and a message. The message is one the oracle never signed, so the
+context is one no honest proof was ever produced under — the oracle's contexts
+all bind messages that were queried, and the binding transcript separates its
+fields by label and length, so a context cannot be read as another context with
+a different message. Two routes remain.
+
+The adversary could have produced a proof under a fresh context without a
+witness. That is a soundness break: by the KKW soundness bound, a prover that
+does not know a preimage convinces the verifier with probability at most
+`max over k of C(k, M-tau) / (C(M, M-tau) * N^(k-M+tau))`, which the parameter
+search holds at or below `2^-lambda`. The Fiat-Shamir transform makes this a
+statement about the number of random-oracle queries rather than about a single
+challenge, so the bound degrades by the query count; the parameter sets here
+are chosen against the soundness error alone and do not budget for that
+degradation.
+
+Or the adversary could have learned the key from the signatures it was given.
+That is a zero-knowledge break: each signature is simulatable from the public
+key alone, so the oracle's answers are independent of the witness. The
+simulator is the one `mih-zkboo::simulate` was written for in Phase 1 and the
+property is unchanged by the KKW structure: the opened instances reveal
+preprocessing that is independent of the witness, and the online instances
+reveal `N - 1` parties, whose joint view is uniform.
+
+**What is inherited and not argued here.**
+
+1. **LowMC with a fixed plaintext is a one-way function of its key.** This is the
+   assumption the public key rests on and it is an assumption, not a theorem.
+   It has been attacked repeatedly: the parameter sets here use a full S-box
+   layer, which is the response to the attacks on the partial-layer variants,
+   and nothing in this repository evaluates whether that response is adequate.
+2. **The KKW soundness bound.** Reproduced and checked against the paper's
+   published parameter sets in `mih-kkw::params`, but reproduced, not reproved.
+3. **The Fiat-Shamir transform in the random oracle model.** SHA-256 is not a
+   random oracle. The transform is also not analysed in the quantum random
+   oracle model anywhere in this project, which is discussed under Phase 2.
+4. **The simulator's indistinguishability.** Phase 1 wrote a simulator and
+   tested that its transcripts pass the same checks; it did not prove the
+   distributions equal.
+
+**What would break the argument that is this project's own doing.** The
+implementation. The constant-time review in `mih-sig::timing` finds that no
+secret is wiped, that branch-freedom holds in the source but is not guaranteed
+in the binary, and that a signature's randomness in deterministic mode is a
+hash of the signing key with no fault countermeasures. An EUF-CMA argument says
+nothing about any of that, and a reader who takes the argument as a safety
+claim has read it as more than it is.
+
+### Why the message is bound through a digest rather than concatenated
+
+The context absorbed into the challenge is a hash of the level, the public key,
+the salt and the message, each under its own transcript label with its length.
+It could have been their concatenation. It is not, because concatenation admits
+`"ab" || "c" == "a" || "bc"`, and a signature over one message would be a
+signature over another. The transcript's framing is what prevents it and
+`mih-sig::binding` tests the property directly rather than trusting the
+framing — the test was written because the framing is easy to assume and the
+consequence of it being wrong is total.
+
+The digest is also a fixed 32 bytes however long the message is, which keeps
+`mih-kkw`'s context parameter opaque: that crate absorbs bytes and knows
+nothing about messages, which is the division of labour that let the context be
+added without changing any existing call site.
+
+### Why a salt, when the message and key are already bound
+
+The salt is not needed for a signature to be about its message; the public key
+and the message do that. It is there for what happens across many signatures.
+Without it, an attacker collecting `q` public keys can search for a single hash
+input that yields a favourable challenge against all of them at once, paying
+once for the whole collection rather than once per target. The salt separates
+the hash inputs so each target must be attacked on its own. It also stops two
+signatures over the same message under the same key from sharing a challenge.
+
+At 32 bytes on a 25 KB signature it is 0.13% of the cost, measured.
+
+### Eight parties rather than sixteen
+
+Phase 3 optimised proof size and said so. This phase cannot: a signature is
+produced on demand, and the measured curve at L1 runs from 29.5 KB at 0.97s
+(`N = 4`) to 24.2 KB at 6.92s (`N = 32`). The smallest is 5.4% smaller than
+`N = 8` and 4.5 times slower to sign. Eight is where the two curves stop
+arguing.
+
+Picnic3 reached a similar conclusion from the other direction, settling on
+`N = 16` where its predecessor used `N = 64`, and lands at about half this
+scheme's size from there. The difference in party count is not the difference
+in size; the largest single term here that invites a look is 4,416 bytes of
+online commitments for the *opened* instances, 17% of the signature, which this
+design sends because the verifier cannot recompute them without those
+instances' masked inputs. Whether Picnic3's transcript avoids that term or pays
+it elsewhere is not established in this repository.
+
+### The signature's size is a distribution, not a number
+
+Three known-answer vectors at identical parameters are 25,398, 25,315 and
+25,443 bytes. Two independent components move: `aux`, which travels only in the
+online runs that do not seal the last party, and the cut-and-choose tree's
+cover, which takes a different number of nodes depending on which instances the
+challenge picked rather than only how many. Phase 3 found the first and
+attributed the whole spread to it; the vectors are what found the second,
+because 128 bytes is not a multiple of the 75-byte `aux` block.
+
+Anyone sizing a buffer from one signature is wrong, and the error is tens of
+bytes in each of two directions at once.
+
+### Specific verification errors, in a signature scheme
+
+Signature verifiers conventionally return a single bit, on the grounds that
+telling an attacker why a forgery failed hands them an oracle. `mih-sig::verify`
+returns a reason. Everything verification touches is public — public key,
+message, signature, parameters — and the verifier holds no secret, so there is
+nothing for the oracle to extract. The variants are also kept small enough to
+collapse into a bare failure by a caller who disagrees. This would need
+revisiting for batch verification against secret data, which this phase does
+not have.
+
 ## Housekeeping
 
 Decisions that belong to no phase.

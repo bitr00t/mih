@@ -9,7 +9,7 @@ plus a typed frontend where a leaky decomposition does not compile.
 
 ## Status
 
-Phases 0 to 3 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+Phases 0 to 4 of seven are complete. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
 plan and [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md) for what each finished phase
 actually delivered.
 
@@ -19,7 +19,7 @@ actually delivered.
 | 1     | ZKBoo: the (2,3)-decomposition, interactive                                                            | done        |
 | 2     | ZKB++: Fiat-Shamir, size reduction                                                                     | done        |
 | 3     | KKW: preprocessing model, cut-and-choose, seed trees                                                   | done        |
-| 4     | Picnic-style signature scheme                                                                          | not started |
+| 4     | Picnic-style signature scheme                                                                          | done        |
 | 5     | Typed frontend: leakage types and a soundness budget                                                   | not started |
 | 6     | A modern variant (VOLEitH / TCitH / SDitH), writeup                                                    | not started |
 
@@ -106,6 +106,44 @@ multiplier in front of the AND count without touching the AND count itself,
 which is why Phase 4 builds its signature on LowMC's 600 AND gates and not on
 SHA-256's 22,296.
 
+## The signature
+
+Phase 4 turns the proof system into a signature scheme. The signing key is a
+LowMC key, the public key is that key applied to a fixed public block, and a
+signature is a proof of knowing a preimage, with the message bound into the
+challenge so the proof is about this message and no other.
+
+It is the first phase where size is not the whole answer. A signature is
+produced on demand, so the party count is a trade rather than a minimisation,
+and the measured curve at 128 bits says so:
+
+```
+    N     M  tau    modelled    measured       sign     verify
+    4   206   66       28045       29540      0.97s      0.38s
+    8   187   49       23941       25613      1.55s      0.58s
+   16   172   44       23299       24686      2.43s      0.64s
+   32   240   33       23196       24231      6.92s      1.19s
+```
+
+The scheme signs at `N = 8`. The smallest set in the table is 5.4% smaller and
+4.5 times slower. Picnic3 reached a similar conclusion from the other direction,
+settling on `N = 16` where its predecessor used `N = 64`, and its signatures are
+about 12.5 KB against this scheme's 25.3 KB. A public key here is 25 bytes and
+the signing key is the 128-bit LowMC key.
+
+Signing takes 1.55 seconds, which is not a signing time. The bottleneck is not
+the protocol: LowMC L1 is 600 AND gates inside 335,844 total gates and the
+online phase walks every one of them, per party, per instance. Real
+implementations bitslice the linear layers and spend nothing on the XOR gates.
+That is a circuit-evaluator problem and this phase does not fix it.
+
+What this phase does not have is written down rather than implied.
+[`mih-sig/src/timing.rs`](crates/mih-sig/src/timing.rs) is a constant-time
+review in seven numbered findings, the first of which — nothing is wiped — is
+unfixed and is the reason none of this is safe to deploy. The EUF-CMA argument
+and the assumptions it inherits are in
+[`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md).
+
 ## Layout
 
 ```
@@ -116,6 +154,7 @@ crates/mih-wall      the baseline proof-size model and its benchmark
 crates/mih-zkboo     ZKBoo: parameters, sharing, decomposition, prover, verifier, simulator
 crates/mih-zkbpp     ZKB++: pseudorandom shares, Fiat-Shamir, the compact proof
 crates/mih-kkw       KKW: N-party preprocessing, cut-and-choose, seed trees, parameter search
+crates/mih-sig       the signature scheme: keys, message binding, signing, verification, vectors
 ```
 
 `mih-circuit` has no dependencies at all, cryptographic or otherwise. The IR is
@@ -126,11 +165,19 @@ structures, so it should stay free of everything else.
 
 ```sh
 cargo test                 # the full suite, including the differential tests
-cargo bench -p mih-wall    # prints the size table above
+cargo bench -p mih-wall    # prints the proof-size table above
+cargo bench -p mih-sig     # prints the signature table above
 ```
 
-The benchmark proves and verifies every construction in the table for both
-circuits, which takes about a minute, most of it KKW's cut-and-choose.
+The first benchmark proves and verifies every construction in the table for both
+circuits, which takes about a minute, most of it KKW's cut-and-choose. The
+second signs and verifies at four party counts, which takes about half of one.
+
+The test suite signs at the real parameters in one place, the known-answer
+vectors, and runs everything else over a deliberately weak two-round LowMC of
+the same widths: the proof system stays at full strength and the suite stays
+usable. `cargo run --release -p mih-sig --example vectors` regenerates the
+vectors when a change to them is intended.
 
 Requires a stable Rust toolchain; developed against 1.75.
 
@@ -146,7 +193,7 @@ justification of each dependency.
 | `sha2`        | SHA-256 for the transcript and commitments, and the reference oracle the SHA-256 circuit is tested against |
 | `rand_chacha` | deterministic seed expansion for randomness tapes and instance generation                                  |
 | `rand_core`   | the RNG traits those two agree on                                                                          |
-| `subtle`      | constant-time comparison of commitments                                                                    |
+| `subtle`      | constant-time comparison of commitments and of signing keys                                                |
 
 ## References
 
