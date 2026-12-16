@@ -55,9 +55,11 @@
 
 pub mod budget;
 pub mod leak;
+pub mod wire;
 
 pub use budget::{require, Budget, Config, Proves};
 pub use leak::{
     hold, visible, Deps, Flag, ForbiddenShare, HoldableBy, Leakage, NextShare, No, OwnAndNext,
     OwnShare, Party, Public, Union, UnionWith, VisibleInViewOf, Yes, P0, P1, P2,
 };
+pub use wire::{program, Bits, Program, Wire};
