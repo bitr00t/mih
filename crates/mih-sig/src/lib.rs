@@ -40,6 +40,7 @@ pub mod sign;
 pub mod signature;
 #[cfg(test)]
 pub(crate) mod testing;
+pub mod timing;
 pub mod verify;
 
 pub use binding::{context, Context, Salt, BINDING, SALT_LEN};
