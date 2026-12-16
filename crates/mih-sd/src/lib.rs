@@ -65,6 +65,7 @@ pub mod poly;
 pub mod proof;
 pub mod prove;
 pub mod share;
+pub mod sizes;
 pub mod verify;
 
 pub use encode::{encode, identity_holds, Block, EncodeError, Encoded};
