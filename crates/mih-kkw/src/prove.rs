@@ -84,6 +84,20 @@ impl<'a> Prover<'a> {
     ///
     /// `prg` must be freshly seeded for every proof.
     pub fn prove(&self, witness: &[bool], prg: &mut Prg) -> Result<Proof, ProveError> {
+        self.prove_in_context(witness, &[], prg)
+    }
+
+    /// Produce a proof whose challenge also binds `context`.
+    ///
+    /// See [`proof::derive_in_context`] for what the context is for. The
+    /// prover's work is identical either way; the context only changes which
+    /// instances the challenge selects, which is the point.
+    pub fn prove_in_context(
+        &self,
+        witness: &[bool],
+        context: &[u8],
+        prg: &mut Prg,
+    ) -> Result<Proof, ProveError> {
         if witness.len() != self.circuit.arity() as usize {
             return Err(ProveError::WitnessLength {
                 expected: self.circuit.arity(),
@@ -135,7 +149,7 @@ impl<'a> Prover<'a> {
 
         let output = output.unwrap_or_default();
         let (online_indices, sealed) =
-            proof::derive(self.circuit, &self.parameters, &output, &bindings);
+            proof::derive_in_context(self.circuit, &self.parameters, &output, &bindings, context);
 
         // The cut-and-choose reveals the instances that did *not* go online.
         let mut revealed = vec![true; instances];
@@ -250,11 +264,18 @@ mod tests {
             min < max,
             "same parameters, same witness, one size for every seed: {sizes:?}"
         );
+        // The spread is whole `aux` blocks *plus* whole tree nodes: the
+        // cut-and-choose cover's size depends on which instances the challenge
+        // picked, not only on how many. This test asserted `aux` blocks alone
+        // when it was written, which held for these parameters by luck —
+        // `mih-sig`'s vectors are where it stopped holding.
         let aux_bytes = c.and_gates().div_ceil(8) as usize;
-        assert_eq!(
-            (max - min) % aux_bytes,
-            0,
-            "the spread should be whole aux blocks: {sizes:?}"
+        let spread = max - min;
+        let explained =
+            (0..=spread / aux_bytes).any(|blocks| (spread - blocks * aux_bytes) % SEED_LEN == 0);
+        assert!(
+            explained,
+            "a spread of {spread} bytes is neither aux blocks ({aux_bytes}) nor tree nodes ({SEED_LEN}): {sizes:?}"
         );
     }
 

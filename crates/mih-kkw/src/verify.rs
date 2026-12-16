@@ -114,6 +114,21 @@ pub fn verify(
     claimed_output: &[bool],
     proof: &Proof,
 ) -> Result<(), VerifyError> {
+    verify_in_context(circuit, parameters, claimed_output, proof, &[])
+}
+
+/// Verify a proof whose challenge binds `context`.
+///
+/// The context has to be the one the prover used, byte for byte. A proof is
+/// rejected with [`VerifyError::ChallengeMismatch`] under any other, which is
+/// how a signature stops being a signature for a different message.
+pub fn verify_in_context(
+    circuit: &Circuit,
+    parameters: Parameters,
+    claimed_output: &[bool],
+    proof: &Proof,
+    context: &[u8],
+) -> Result<(), VerifyError> {
     let shape = ProofShape::new(circuit, &parameters);
     proof.check_shape(shape)?;
 
@@ -183,7 +198,7 @@ pub fn verify(
         .collect();
 
     let (derived_online, derived_sealed) =
-        proof::derive(circuit, &parameters, claimed_output, &bindings);
+        proof::derive_in_context(circuit, &parameters, claimed_output, &bindings, context);
 
     if derived_online != proof.online_indices() || derived_sealed != proof.sealed() {
         return Err(VerifyError::ChallengeMismatch);
@@ -242,6 +257,56 @@ mod tests {
 
     fn params() -> Parameters {
         Parameters::new(8, 4, 24, 6)
+    }
+
+    #[test]
+    fn a_proof_does_not_carry_from_one_context_to_another() {
+        // The whole of what Phase 4 needs from this crate. A proof carries a
+        // statement, and a statement alone is transferable: anyone holding a
+        // proof that some key maps to some image can present it again. Binding
+        // external bytes into the challenge is what ties one proof to one
+        // occasion, and the tie has to be checked, not merely offered.
+        let c = circuit();
+        let p = Parameters::new(8, 4, 24, 12);
+        let w = witness(0x3c);
+        let y = c.evaluate(&w).expect("the witness fits");
+
+        let proof = Prover::new(&c, p)
+            .prove_in_context(&w, b"first occasion", &mut prg(4))
+            .expect("the witness fits the circuit");
+
+        verify_in_context(&c, p, &y, &proof, b"first occasion").expect("its own context");
+        assert_eq!(
+            verify_in_context(&c, p, &y, &proof, b"second occasion"),
+            Err(VerifyError::ChallengeMismatch)
+        );
+        assert_eq!(
+            verify_in_context(&c, p, &y, &proof, b"first occasion "),
+            Err(VerifyError::ChallengeMismatch),
+            "a trailing byte is a different context"
+        );
+        assert_eq!(
+            verify(&c, p, &y, &proof),
+            Err(VerifyError::ChallengeMismatch),
+            "and the context-free verifier is not a way around it"
+        );
+    }
+
+    #[test]
+    fn an_empty_context_is_what_a_plain_proof_uses() {
+        // So that the context parameter is additive rather than a second
+        // protocol: a proof made by `prove` must verify under `verify`, and
+        // equally under an explicitly empty context.
+        let c = circuit();
+        let p = Parameters::new(8, 4, 24, 12);
+        let w = witness(0x3c);
+        let y = c.evaluate(&w).expect("the witness fits");
+
+        let proof = Prover::new(&c, p)
+            .prove(&w, &mut prg(5))
+            .expect("the witness fits the circuit");
+        verify(&c, p, &y, &proof).expect("the plain verifier");
+        verify_in_context(&c, p, &y, &proof, &[]).expect("an empty context is the same thing");
     }
 
     #[test]

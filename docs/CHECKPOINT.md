@@ -530,3 +530,181 @@ Figure 2 after the module was written, which is later than it should have been.
 - The seed layout gained a second opening value per party (preprocessing and
   online commitments open separately). Phase 4 adds a salt and must extend that
   layout at the end rather than reorder it.
+
+---
+
+## Phase 4 — A signature scheme
+
+### Built
+
+- `mih-sig/params`: parameter sets per security level, with `(M, tau)` searched
+  against the real circuit rather than hard-coded, and the party-count choice
+  argued from measurements instead of inherited from Phase 3's SHA-256 curve.
+- `mih-sig/keys`: key generation, deterministic and from a PRG; `SecretKey`
+  without `PartialEq`, `Hash` or `Display`, with a constant-time comparison and
+  a `Debug` that prints the width and not the bits; canonical encodings with a
+  fixed level tag.
+- `mih-sig/binding`: the message, the salt, the public key and the level,
+  hashed into the 32 bytes the challenge absorbs.
+- `mih-sig/signature`: the signature type, its canonical encoding, and a size
+  breakdown that separates what this crate adds from what it inherits.
+- `mih-sig/sign`: a reusable `Scheme`, randomised and deterministic signing,
+  and signing with a caller-chosen salt for the vectors.
+- `mih-sig/verify`: verification, with specific rejection reasons and the
+  argument for why specific is safe here.
+- `mih-sig/kat`: three frozen signatures at the real L1 parameters, with a
+  generator example for regenerating them deliberately.
+- `mih-sig/timing`: the constant-time review, as seven numbered findings.
+- `mih-kkw`: `derive_in_context`, `prove_in_context` and `verify_in_context`.
+  The existing entry points delegate with an empty context, so no Phase 1 to 3
+  call site changed.
+
+56 tests in `mih-sig`, 383 across the workspace.
+
+### Measured
+
+From `cargo bench -p mih-sig`, LowMC 128/128/10/20 at 128 bits, `(M, tau)`
+searched per party count:
+
+```
+    N     M  tau    modelled    measured       sign     verify
+    4   206   66       28045       29540      0.97s      0.38s
+    8   187   49       23941       25613      1.55s      0.58s
+   16   172   44       23299       24686      2.43s      0.64s
+   32   240   33       23196       24231      6.92s      1.19s
+```
+
+Where a signature's bytes go, at `N = 8`:
+
+```
+             party trees      4704    18.6%
+   opened online commits      4416    17.4%
+       sealed broadcasts      3675    14.5%
+                     aux      3150    12.4%
+      sealed commitments      3136    12.4%
+     cut-and-choose tree      2272     9.0%
+                 framing      1977     7.8%
+           masked inputs       784     3.1%
+    sealed output shares       784     3.1%
+               challenge       392     1.5%
+                    salt        32     0.1%
+               statement        24     0.1%
+               level tag         1     0.0%
+                   total     25347
+```
+
+A public key is 25 bytes; a signing key is the 128-bit LowMC key. Binding a
+message to a proof — the salt and the level tag — costs 33 bytes, 0.13%.
+
+Against the published scheme this follows: Picnic3-L1 is about 12.5 KB, so this
+is 2.03x its size. Picnic3 reached a similar party-count conclusion from the
+other direction, `N = 16` where its predecessor used `N = 64`.
+
+### Verified
+
+- Sign and verify round-trip over a message corpus: empty, one byte, lengths
+  either side of the hash's block boundary, non-ASCII, and 1000 bytes.
+- The corpus checked crosswise: no signature in it verifies under any other
+  message in it.
+- Tamper tests on the message, the salt, the public key, and every byte of the
+  signature — 150 positions sampled across the encoding, none of them free.
+- Truncated, extended, relabelled and malformed encodings rejected, with an
+  encoding error distinguishable from a proof failure.
+- Known-answer vectors at the real L1 parameters, including the parameter set
+  itself, so a search that starts returning something else fails readably.
+- Deterministic signing is reproducible, and separates messages from each other
+  and keys from each other.
+
+### Three things the tests found
+
+**The verifier catches a rewritten statement before the challenge does.** The
+forgery test takes a real signature, points it at a victim's public key and
+rewrites the statement bytes inside the proof to match. The expectation was a
+challenge mismatch. What actually fires is `OutputMismatch`, from the replay:
+the online instances produce the image the forger's key really maps to, which
+is no longer the statement. The challenge would have caught it a step later.
+That is a second case — after Phase 3's measurement over broadcast flips — where
+only one of the two checks fires, and it is the one that names an instance.
+
+The test now decodes the rewritten signature and asserts the statement really
+did change before checking the rejection. Without that, a mistaken byte offset
+would have made it a test that flips bytes in the middle of a proof and says
+nothing about statements.
+
+**A signature's size has two variable components, not one.** Phase 3 found that
+`aux` travels only in the online runs that do not seal the last party and
+attributed the whole measured spread to it. The three known-answer vectors span
+128 bytes, which is not a multiple of the 75-byte `aux` block. Measuring the
+components found the cut-and-choose tree moving too: its cover is minimal for
+the subset the challenge picked, and how many nodes that takes depends on
+*which* instances were picked, not only how many. The vectors separate the two
+effects cleanly — vector 2 differs from vector 1 in `aux` alone, vector 3 from
+vector 2 in the tree alone. Phase 3's documentation and its spread test are
+corrected; that test had been passing by luck.
+
+**The size optimum in the party count is interior for LowMC.** For SHA-256 the
+estimate falls monotonically to the search bound, so a scheme written against
+Phase 3's curve would take the largest party count it could afford. LowMC's
+curve turns: at 600 AND gates the terms growing with `M` outweigh the
+per-execution saving, and `N = 64` is worse than `N = 32`. The parameter choice
+is a search against the circuit for that reason.
+
+### The constant-time review
+
+Seven findings, in `mih-sig::timing`. The signing path has no branch on secret
+data at the Rust level — `&` on `bool` does not short-circuit, LowMC's S-box is
+the same, and `mul_vec` filters on the matrix's public bits while only indexing
+the secret vector. What the review found instead:
+
+1. **Nothing is wiped.** No secret in this crate or the three below it is zeroed
+   on drop. Unfixed, and the largest piece of work this project would need
+   before any of it could be taken seriously.
+2. **Branch-freedom holds in the source, not demonstrably in the binary.** Rust
+   promises no timing behaviour for `bool` arithmetic and nothing here stops
+   LLVM from compiling `a & b` into a branch. Checking would need the generated
+   assembly, which was not done.
+3. **Secrets are stored one bit per byte**, which is both the performance
+   problem and a large surface for finding 1.
+4. `SecretKey::ct_eq` is constant time and allocates two unwiped copies of the
+   key getting there — which is finding 1 eating its own fix.
+5. The expensive key-membership check is a `debug_assert`, verified by a test
+   that would notice it becoming an `assert`.
+6. No error path in signing depends on a key's contents.
+7. Deterministic signing concentrates the risk: the per-signature seed is a hash
+   of the signing key, with no fault countermeasures.
+
+No timing measurements were taken, deliberately: finding 1 is irrelevant to
+timing, finding 2 needs assembly rather than a stopwatch, and a noisy
+measurement that showed nothing would have been read as evidence of safety.
+
+### Deliberately not done
+
+- **No bitslicing.** Signing takes 1.55 seconds, almost all of it walking
+  LowMC's 335,844 gates once per party per instance. Real implementations
+  bitslice the linear layers into word-wide matrix products and spend nothing on
+  the XOR gates. It is the obvious next engineering step and it is a
+  circuit-evaluator problem, not a protocol one.
+- **No multithreading**, as in Phase 3. The `M` instances remain embarrassingly
+  parallel and the prover remains serial.
+- **L5 is defined and arithmetically tested but not exercised.** One signature
+  measured 34.3 seconds to produce over a circuit of 2,522,243 gates.
+- **No zeroization**, per finding 1.
+- **No interoperability.** The LowMC matrices come from a published seed rather
+  than published constants, which keeps them reproducible without carrying
+  hundreds of kilobytes in the repository and means this scheme interoperates
+  with nothing.
+
+### Notes for Phase 5
+
+- The first term to look at is 4,416 bytes of online commitments for the opened
+  instances, 17% of the signature. They are sent because the verifier cannot
+  recompute them without those instances' masked inputs. Whether that is
+  necessary is the clearest open question this phase leaves.
+- Party trees are now the single largest term at 18.6%, ahead of the broadcasts
+  that dominated every earlier phase. The AND count stopped being the whole
+  story somewhere between Phase 3 and here.
+- The context parameter in `mih-kkw` is the hook a typed frontend would use to
+  bind whatever it needs to bind. It takes opaque bytes and will not need
+  changing.
+- Signing time is now a first-class number. Phase 5 should not report a size
+  without one beside it.

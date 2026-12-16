@@ -1,0 +1,21 @@
+[package]
+name = "mih-sig"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A Picnic-style signature scheme over the KKW prover"
+
+[dependencies]
+mih-circuit.workspace = true
+mih-core.workspace = true
+mih-kkw.workspace = true
+mih-sym.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+
+[[bench]]
+name = "signatures"
+harness = false
