@@ -282,14 +282,27 @@ impl SizeModel {
 
     /// Estimated *mean* proof size in bytes under `parameters`.
     ///
-    /// Mean, not size: a proof's length is not fixed by its parameters. The
-    /// last party's `aux` travels only when the challenge does not seal that
-    /// party, so the count of `aux` blocks is a draw around
-    /// `tau * (N - 1) / N`. On SHA-256 at `N = 16, M = 352` the measured spread
-    /// across seven seeds was 199,958 to 208,375 bytes, which is wider than the
-    /// distance to the neighbouring parameter sets. Two candidates within a few
-    /// KB of each other are not ordered by this function, and neither are they
-    /// ordered by measuring one proof of each.
+    /// Mean, not size: a proof's length is not fixed by its parameters, and it
+    /// varies for two independent reasons.
+    ///
+    /// The last party's `aux` travels only when the challenge does not seal
+    /// that party, so the count of `aux` blocks is a draw around
+    /// `tau * (N - 1) / N`, each block one bit per AND gate. And the
+    /// cut-and-choose tree's cover is minimal for the subset the challenge
+    /// picked, which takes a different number of nodes depending on *which*
+    /// instances were picked rather than only how many: a subset that clusters
+    /// is cheaper to cover than one that scatters.
+    ///
+    /// The second one was missed when this was first written. Phase 3 measured
+    /// the spread on SHA-256 at `N = 16, M = 352` — 199,958 to 208,375 bytes
+    /// across seven seeds — and attributed all of it to `aux`. Phase 4's
+    /// known-answer vectors are three signatures whose lengths span 128 bytes,
+    /// which is not a multiple of the 75-byte `aux` block, and measuring the
+    /// components found the tree moving as well.
+    ///
+    /// Either way the conclusion stands and is only reinforced: two candidates
+    /// within a few KB of each other are not ordered by this function, and
+    /// neither are they ordered by measuring one proof of each.
     ///
     /// The terms, in the order they dominate for a circuit the size of SHA-256:
     ///
